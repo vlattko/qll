@@ -1,0 +1,265 @@
+"""QTL analysis: single-locus scan, Ridge/GBLUP, epistasis, depth-share test, and H3 reproducibility."""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import RidgeCV
+
+from mosaic.build import list_loci
+
+
+def unpack_genotypes(df: pd.DataFrame) -> np.ndarray:
+    """Convert bitstring column 'genotype' into [N, n_loci] float64 matrix."""
+    return np.array([[int(ch) for ch in g] for g in df["genotype"].tolist()], dtype=np.float64)
+
+
+def locus_layer_map(
+    granularity: str,
+    num_layers: int = 16,
+    num_heads: int = 8,
+    num_kv_heads: int | None = None,
+    model_type: str = "gpt_neox",
+) -> list[int | None]:
+    """Return layer index per locus (None for embed_in / final_out)."""
+    return [loc.get("layer") for loc in list_loci(num_layers, num_heads, granularity, num_kv_heads=num_kv_heads, model_type=model_type)]
+
+
+def single_locus_lods(X: np.ndarray, y: np.ndarray, fb: np.ndarray) -> np.ndarray:
+    """Compute LOD = (N/2)*log10(RSS_0 / RSS_1) for each locus with f_b covariate."""
+    n = len(y)
+    X0 = np.column_stack([np.ones(n), fb])
+    b0, *_ = np.linalg.lstsq(X0, y, rcond=None)
+    r0 = y - X0 @ b0
+    rss0 = float(np.dot(r0, r0))
+    if rss0 <= 1e-18:
+        return np.zeros(X.shape[1], dtype=np.float64)
+
+    # Orthogonalize y and X against [1, fb] for fast vectorized permutation & scan
+    Q, _ = np.linalg.qr(X0)
+    y_perp = y - Q @ (Q.T @ y)
+    X_perp = X - Q @ (Q.T @ X)
+    rss0 = float(np.dot(y_perp, y_perp))
+    x_norm2 = np.sum(X_perp * X_perp, axis=0)
+    xy = X_perp.T @ y_perp
+    valid = x_norm2 > 1e-12
+    rss1 = np.full(X.shape[1], rss0, dtype=np.float64)
+    rss1[valid] = np.maximum(rss0 - (xy[valid] ** 2) / x_norm2[valid], 1e-18)
+    lods = (n / 2.0) * np.log10(np.maximum(rss0 / rss1, 1.0))
+    return lods
+
+
+def permutation_threshold(
+    X: np.ndarray, y: np.ndarray, fb: np.ndarray, n_perm: int = 1000, seed: int = 42
+) -> float:
+    """Churchill & Doerge (1994) 95th percentile genome-wide max LOD threshold."""
+    rng = np.random.default_rng(seed)
+    n = len(y)
+    X0 = np.column_stack([np.ones(n), fb])
+    Q, _ = np.linalg.qr(X0)
+    X_perp = X - Q @ (Q.T @ X)
+    x_norm2 = np.sum(X_perp * X_perp, axis=0)
+    valid = x_norm2 > 1e-12
+    max_lods = np.zeros(n_perm, dtype=np.float64)
+
+    for p in range(n_perm):
+        yp = rng.permutation(y)
+        y_perp = yp - Q @ (Q.T @ yp)
+        rss0 = float(np.dot(y_perp, y_perp))
+        if rss0 <= 1e-18:
+            continue
+        xy = X_perp.T @ y_perp
+        rss1 = np.full(X.shape[1], rss0, dtype=np.float64)
+        rss1[valid] = np.maximum(rss0 - (xy[valid] ** 2) / x_norm2[valid], 1e-18)
+        lods = (n / 2.0) * np.log10(np.maximum(rss0 / rss1, 1.0))
+        max_lods[p] = float(np.max(lods))
+
+    return float(np.percentile(max_lods, 95))
+
+
+def epistasis_scan(
+    X: np.ndarray, y: np.ndarray, fb: np.ndarray, top_idx: np.ndarray, n_perm: int = 200, seed: int = 42
+) -> dict:
+    """Two-locus interaction scan on top_idx loci."""
+    n = len(y)
+    k = len(top_idx)
+    mat = np.zeros((k, k), dtype=np.float64)
+    pairs = []
+    for a in range(k):
+        for b in range(a + 1, k):
+            i, j = int(top_idx[a]), int(top_idx[b])
+            xa, xb = X[:, i], X[:, j]
+            X_add = np.column_stack([np.ones(n), fb, xa, xb])
+            b_add, *_ = np.linalg.lstsq(X_add, y, rcond=None)
+            r_add = y - X_add @ b_add
+            rss_add = float(np.dot(r_add, r_add))
+            X_full = np.column_stack([X_add, xa * xb])
+            b_full, *_ = np.linalg.lstsq(X_full, y, rcond=None)
+            r_full = y - X_full @ b_full
+            rss_full = max(float(np.dot(r_full, r_full)), 1e-18)
+            lod = (n / 2.0) * np.log10(max(rss_add / rss_full, 1.0)) if rss_add > 1e-18 else 0.0
+            mat[a, b] = mat[b, a] = lod
+            pairs.append((i, j, float(lod)))
+
+    rng = np.random.default_rng(seed)
+    max_perm = []
+    for _ in range(n_perm):
+        yp = rng.permutation(y)
+        best = 0.0
+        for a in range(k):
+            for b in range(a + 1, k):
+                i, j = int(top_idx[a]), int(top_idx[b])
+                xa, xb = X[:, i], X[:, j]
+                X_add = np.column_stack([np.ones(n), fb, xa, xb])
+                b_add, *_ = np.linalg.lstsq(X_add, yp, rcond=None)
+                r_add = yp - X_add @ b_add
+                rss_add = float(np.dot(r_add, r_add))
+                X_full = np.column_stack([X_add, xa * xb])
+                b_full, *_ = np.linalg.lstsq(X_full, yp, rcond=None)
+                r_full = yp - X_full @ b_full
+                rss_full = max(float(np.dot(r_full, r_full)), 1e-18)
+                if rss_add > 1e-18:
+                    best = max(best, (n / 2.0) * np.log10(max(rss_add / rss_full, 1.0)))
+        max_perm.append(best)
+    thresh = float(np.percentile(max_perm, 95)) if max_perm else 0.0
+    return {"top_indices": [int(i) for i in top_idx], "lod_matrix": mat.tolist(), "threshold_95": thresh, "pairs": pairs}
+
+
+def depth_share_test(
+    effects: np.ndarray, layers: list[int | None], num_layers: int, n_perm: int = 1000, seed: int = 42
+) -> dict:
+    """Test whether shallow loci (layer < floor(L/4)) explain disproportionate variance."""
+    shallow_cut = max(1, num_layers // 4)
+    layer_mask = np.array([l is not None for l in layers], dtype=bool)
+    eff_layers = np.abs(effects[layer_mask]) ** 2
+    l_vals = np.array([layers[i] for i in range(len(layers)) if layer_mask[i]], dtype=int)
+    shallow_mask = l_vals < shallow_cut
+    tot = float(np.sum(eff_layers))
+    obs_share = float(np.sum(eff_layers[shallow_mask]) / tot) if tot > 1e-18 else 0.0
+    exp_share = float(np.mean(shallow_mask)) if len(shallow_mask) else 0.0
+
+    rng = np.random.default_rng(seed)
+    exceed = 0
+    for _ in range(n_perm):
+        perm_shallow = rng.permutation(shallow_mask)
+        sh = float(np.sum(eff_layers[perm_shallow]) / tot) if tot > 1e-18 else 0.0
+        if sh >= obs_share:
+            exceed += 1
+    p_val = (exceed + 1) / (n_perm + 1)
+    return {"observed_share": obs_share, "expected_share": exp_share, "shallow_cut": shallow_cut, "p_value": float(p_val)}
+
+
+def h3_reproducibility(sig_sets_by_seed: dict[int, set[int]], n_loci: int, n_perm: int = 1000, seed: int = 42) -> dict:
+    """Compute mean pairwise Jaccard overlap across seeds vs random-set null."""
+    seeds = sorted(sig_sets_by_seed.keys())
+    if len(seeds) < 2:
+        return {"mean_jaccard": 0.0, "null_jaccard": 0.0, "p_value": 1.0}
+    obs_j = []
+    for i in range(len(seeds)):
+        for j in range(i + 1, len(seeds)):
+            s1, s2 = sig_sets_by_seed[seeds[i]], sig_sets_by_seed[seeds[j]]
+            u = len(s1 | s2)
+            obs_j.append(len(s1 & s2) / u if u > 0 else 0.0)
+    mean_obs = float(np.mean(obs_j))
+
+    rng = np.random.default_rng(seed)
+    null_j = []
+    sizes = [len(sig_sets_by_seed[s]) for s in seeds]
+    for _ in range(n_perm):
+        rand_sets = [set(rng.choice(n_loci, size=min(sz, n_loci), replace=False).tolist()) for sz in sizes]
+        pj = []
+        for i in range(len(rand_sets)):
+            for j in range(i + 1, len(rand_sets)):
+                u = len(rand_sets[i] | rand_sets[j])
+                pj.append(len(rand_sets[i] & rand_sets[j]) / u if u > 0 else 0.0)
+        null_j.append(float(np.mean(pj)))
+    p_val = (sum(1 for v in null_j if v >= mean_obs) + 1) / (n_perm + 1)
+    return {"mean_jaccard": mean_obs, "null_jaccard": float(np.mean(null_j)), "p_value": float(p_val)}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Run recombinant QTL scans on results/mosaics.parquet")
+    ap.add_argument("--input", default="results/mosaics.parquet")
+    ap.add_argument("--out-dir", default="results")
+    ap.add_argument("--num-layers", type=int, default=16)
+    ap.add_argument("--num-heads", type=int, default=8)
+    ap.add_argument("--num-kv-heads", type=int, default=None)
+    ap.add_argument("--model-type", default="gpt_neox")
+    ap.add_argument("--n-perm", type=int, default=1000)
+    ap.add_argument("--seed", type=int, default=42)
+    args = ap.parse_args()
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    df = pd.read_parquet(args.input)
+
+    qtl_rows = []
+    summary = {"scans": [], "h3_reproducibility": {}}
+
+    for (cross, gran), cg_df in df.groupby(["cross", "granularity"]):
+        layers = locus_layer_map(gran, args.num_layers, args.num_heads, num_kv_heads=args.num_kv_heads, model_type=args.model_type)
+        for pheno in ["reward", "lm_loss", "kl"]:
+            sig_by_seed: dict[int, set[int]] = {}
+            for seed_val, sub in cg_df.groupby("seed"):
+                X = unpack_genotypes(sub)
+                y = sub[pheno].to_numpy(dtype=np.float64)
+                fb = X.mean(axis=1)
+                lods = single_locus_lods(X, y, fb)
+                thresh = permutation_threshold(X, y, fb, n_perm=args.n_perm, seed=args.seed + int(seed_val))
+
+                ridge = RidgeCV(alphas=np.logspace(-2, 4, 25)).fit(X, y)
+                r2_add = float(ridge.score(X, y))
+                effects = ridge.coef_
+
+                ds_res = depth_share_test(effects, layers, args.num_layers, n_perm=args.n_perm, seed=args.seed)
+                top_k = min(20, X.shape[1])
+                top_idx = np.argsort(lods)[-top_k:]
+                epi = epistasis_scan(X, y, fb, top_idx, n_perm=min(200, args.n_perm), seed=args.seed)
+
+                sig_set = set()
+                for loc_idx in range(X.shape[1]):
+                    sig = bool(lods[loc_idx] > thresh)
+                    if sig:
+                        sig_set.add(loc_idx)
+                    qtl_rows.append(
+                        {
+                            "cross": cross,
+                            "granularity": gran,
+                            "seed": int(seed_val),
+                            "phenotype": pheno,
+                            "locus": loc_idx,
+                            "layer": layers[loc_idx],
+                            "lod": float(lods[loc_idx]),
+                            "effect": float(effects[loc_idx]),
+                            "threshold": thresh,
+                            "significant": sig,
+                        }
+                    )
+                sig_by_seed[int(seed_val)] = sig_set
+                summary["scans"].append(
+                    {
+                        "cross": cross,
+                        "granularity": gran,
+                        "seed": int(seed_val),
+                        "phenotype": pheno,
+                        "threshold_95": thresh,
+                        "n_significant": len(sig_set),
+                        "ridge_r2": r2_add,
+                        "depth_share": ds_res,
+                        "epistasis": epi if int(seed_val) == 0 else {"threshold_95": epi["threshold_95"]},
+                    }
+                )
+            h3 = h3_reproducibility(sig_by_seed, len(layers), n_perm=args.n_perm, seed=args.seed)
+            summary["h3_reproducibility"][f"{cross}|{gran}|{pheno}"] = h3
+
+    pd.DataFrame(qtl_rows).to_parquet(out_dir / "qtl.parquet", index=False)
+    (out_dir / "qtl_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"Saved {len(qtl_rows)} QTL rows to {out_dir / 'qtl.parquet'}")
+
+
+if __name__ == "__main__":
+    main()

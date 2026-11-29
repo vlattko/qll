@@ -1,0 +1,14 @@
+arm: A2
+name: grpo
+start_from: base
+method: grpo
+lr: 1.0e-6
+batch_size: 64
+group_size: 8
+max_completion_length: 256
+kl_coef: 0.0
+length_penalty: 0.0
+max_steps: 1000
+save_steps: 50
+bf16: true
+seeds: [0, 1, 2]

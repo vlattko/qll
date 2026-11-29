@@ -1,0 +1,12 @@
+arm: A5
+name: sft_style_b
+start_from: A1
+method: sft
+style: B
+lr: 1.0e-5
+batch_size: 64
+max_seq_len: 512
+epochs: 3
+save_steps: 100
+bf16: true
+seeds: [0, 1, 2]

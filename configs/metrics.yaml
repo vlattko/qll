@@ -1,0 +1,13 @@
+primary_model: EleutherAI/pythia-1b-deduped
+fast_model: EleutherAI/pythia-410m-deduped
+probe_set_path: data/probe_set.pt
+pile_sequences: 2000
+pile_seq_len: 256
+countdown_eval_prompts: 500
+eval_full_prompts: 1000
+max_new_tokens: 256
+cka_max_k: 8
+autocorr_max_d: 64
+weight_change_eps: 1.0e-5
+top_tokens_probe: 1000
+seeds: [0, 1, 2]

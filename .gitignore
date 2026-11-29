@@ -1,0 +1,39 @@
+# Bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Large checkpoints, activations, and binary weights
+results/arms/
+results/base_cache/
+results/p1_calib*/
+results/*.log
+results/_tmp*
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.tgz
+*.tar.gz
+
+# Regeneratable datasets (build via data/cd3_easy_run.py and data/probe_set.py)
+data/*.parquet
+data/cd3_easy/
+data/a2_samples*.parquet
+*.arrow
+
+# Environment
+.env
+venv*/
+.venv*/

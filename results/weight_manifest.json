@@ -1,0 +1,258 @@
+{
+  "A1_s0_matched_step50": {
+    "ckpt": "results/arms/A1_s0/checkpoint-50",
+    "arm": "A1_matched",
+    "seed": 0,
+    "step": 50,
+    "exact_acc": 0.293,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A1_s0_final_step200": {
+    "ckpt": "results/arms/A1_s0/checkpoint-200",
+    "arm": "A1_final",
+    "seed": 0,
+    "step": 200,
+    "exact_acc": 0.4023,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A1_s1_matched_step50": {
+    "ckpt": "results/arms/A1_s1/checkpoint-50",
+    "arm": "A1_matched",
+    "seed": 1,
+    "step": 50,
+    "exact_acc": 0.2695,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A1_s1_final_step200": {
+    "ckpt": "results/arms/A1_s1/checkpoint-200",
+    "arm": "A1_final",
+    "seed": 1,
+    "step": 200,
+    "exact_acc": 0.3867,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A1_s2_matched_step50": {
+    "ckpt": "results/arms/A1_s2/checkpoint-50",
+    "arm": "A1_matched",
+    "seed": 2,
+    "step": 50,
+    "exact_acc": 0.2832,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A1_s2_final_step200": {
+    "ckpt": "results/arms/A1_s2/checkpoint-200",
+    "arm": "A1_final",
+    "seed": 2,
+    "step": 200,
+    "exact_acc": 0.3828,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A2_s0_matched_step300": {
+    "ckpt": "results/arms/A2_s0/checkpoint-300",
+    "arm": "A2_matched",
+    "seed": 0,
+    "step": 300,
+    "exact_acc": 0.252,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A2_s0_final_step550": {
+    "ckpt": "results/arms/A2_s0/final_model",
+    "arm": "A2_final",
+    "seed": 0,
+    "step": 550,
+    "exact_acc": 0.4316,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A2_s1_matched_step500": {
+    "ckpt": "results/arms/A2_s1/checkpoint-500",
+    "arm": "A2_matched",
+    "seed": 1,
+    "step": 500,
+    "exact_acc": 0.2832,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A2_s1_final_step550": {
+    "ckpt": "results/arms/A2_s1/final_model",
+    "arm": "A2_final",
+    "seed": 1,
+    "step": 550,
+    "exact_acc": 0.3477,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A2_s2_matched_step300": {
+    "ckpt": "results/arms/A2_s2/checkpoint-300",
+    "arm": "A2_matched",
+    "seed": 2,
+    "step": 300,
+    "exact_acc": 0.2617,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A2_s2_final_step550": {
+    "ckpt": "results/arms/A2_s2/final_model",
+    "arm": "A2_final",
+    "seed": 2,
+    "step": 550,
+    "exact_acc": 0.332,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A3_s0_matched_step200": {
+    "ckpt": "results/arms/A3_s0/checkpoint-200",
+    "arm": "A3_matched",
+    "seed": 0,
+    "step": 200,
+    "exact_acc": 0.3184,
+    "parent": "results/arms/A1_s0/checkpoint-50"
+  },
+  "A3_s0_final_step300": {
+    "ckpt": "results/arms/A3_s0/checkpoint-300",
+    "arm": "A3_final",
+    "seed": 0,
+    "step": 300,
+    "exact_acc": 0.3652,
+    "parent": "results/arms/A1_s0/checkpoint-50"
+  },
+  "A3_s1_matched_step50": {
+    "ckpt": "results/arms/A3_s1/checkpoint-50",
+    "arm": "A3_matched",
+    "seed": 1,
+    "step": 50,
+    "exact_acc": 0.2715,
+    "parent": "results/arms/A1_s1/checkpoint-50"
+  },
+  "A3_s1_final_step200": {
+    "ckpt": "results/arms/A3_s1/checkpoint-200",
+    "arm": "A3_final",
+    "seed": 1,
+    "step": 200,
+    "exact_acc": 0.2227,
+    "parent": "results/arms/A1_s1/checkpoint-50"
+  },
+  "A3_s2_matched_step25": {
+    "ckpt": "results/arms/A3_s2/checkpoint-25",
+    "arm": "A3_matched",
+    "seed": 2,
+    "step": 25,
+    "exact_acc": 0.2324,
+    "parent": "results/arms/A1_s2/checkpoint-50"
+  },
+  "A3_s2_final_step200": {
+    "ckpt": "results/arms/A3_s2/checkpoint-200",
+    "arm": "A3_final",
+    "seed": 2,
+    "step": 200,
+    "exact_acc": 0.1953,
+    "parent": "results/arms/A1_s2/checkpoint-50"
+  },
+  "A3_KL04_s0_matched_step50": {
+    "ckpt": "results/arms/A3_kl04_s0/checkpoint-50",
+    "arm": "A3_KL04_matched",
+    "seed": 0,
+    "step": 50,
+    "exact_acc": 0.3008,
+    "parent": "results/arms/A1_s0/checkpoint-50"
+  },
+  "A3_KL04_s0_final_step300": {
+    "ckpt": "results/arms/A3_kl04_s0/checkpoint-300",
+    "arm": "A3_KL04_final",
+    "seed": 0,
+    "step": 300,
+    "exact_acc": 0.2246,
+    "parent": "results/arms/A1_s0/checkpoint-50"
+  },
+  "A4_s0_matched_step5": {
+    "ckpt": "results/arms/A4_early_s0/checkpoint-5",
+    "arm": "A4_matched",
+    "seed": 0,
+    "step": 5,
+    "exact_acc": 0.3633,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A4_s0_final_step200": {
+    "ckpt": "results/arms/A4_s0/checkpoint-200",
+    "arm": "A4_final",
+    "seed": 0,
+    "step": 200,
+    "exact_acc": 0.4766,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A4_s1_matched_step5": {
+    "ckpt": "results/arms/A4_early_s1/checkpoint-5",
+    "arm": "A4_matched",
+    "seed": 1,
+    "step": 5,
+    "exact_acc": 0.3516,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A4_s1_final_step200": {
+    "ckpt": "results/arms/A4_s1/checkpoint-200",
+    "arm": "A4_final",
+    "seed": 1,
+    "step": 200,
+    "exact_acc": 0.4102,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A4_s2_matched_step5": {
+    "ckpt": "results/arms/A4_early_s2/checkpoint-5",
+    "arm": "A4_matched",
+    "seed": 2,
+    "step": 5,
+    "exact_acc": 0.2773,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A4_s2_final_step200": {
+    "ckpt": "results/arms/A4_s2/checkpoint-200",
+    "arm": "A4_final",
+    "seed": 2,
+    "step": 200,
+    "exact_acc": 0.3867,
+    "parent": "Qwen/Qwen2.5-0.5B"
+  },
+  "A5_s0_matched_step25": {
+    "ckpt": "results/arms/A5_s0/checkpoint-25",
+    "arm": "A5_matched",
+    "seed": 0,
+    "step": 25,
+    "exact_acc": 0.3379,
+    "parent": "results/arms/A1_s0/checkpoint-50"
+  },
+  "A5_s0_final_step150": {
+    "ckpt": "results/arms/A5_s0/checkpoint-150",
+    "arm": "A5_final",
+    "seed": 0,
+    "step": 150,
+    "exact_acc": 0.3887,
+    "parent": "results/arms/A1_s0/checkpoint-50"
+  },
+  "A5_s1_matched_step15": {
+    "ckpt": "results/arms/A5_early_s1/checkpoint-15",
+    "arm": "A5_matched",
+    "seed": 1,
+    "step": 15,
+    "exact_acc": 0.209,
+    "parent": "results/arms/A1_s1/checkpoint-50"
+  },
+  "A5_s1_final_step150": {
+    "ckpt": "results/arms/A5_s1/checkpoint-150",
+    "arm": "A5_final",
+    "seed": 1,
+    "step": 150,
+    "exact_acc": 0.3906,
+    "parent": "results/arms/A1_s1/checkpoint-50"
+  },
+  "A5_s2_matched_step25": {
+    "ckpt": "results/arms/A5_s2/checkpoint-25",
+    "arm": "A5_matched",
+    "seed": 2,
+    "step": 25,
+    "exact_acc": 0.2461,
+    "parent": "results/arms/A1_s2/checkpoint-50"
+  },
+  "A5_s2_final_step150": {
+    "ckpt": "results/arms/A5_s2/checkpoint-150",
+    "arm": "A5_final",
+    "seed": 2,
+    "step": 150,
+    "exact_acc": 0.3691,
+    "parent": "results/arms/A1_s2/checkpoint-50"
+  }
+}
