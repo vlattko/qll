@@ -2,8 +2,9 @@
 
 > **Quantitative genetics meets mechanistic interpretability:** Treating post-trained LLM checkpoints as parental strains in a Recombinant Inbred Line (RIL) population to map where task-reward gains and pretraining forgetting reside—and whether shallow-layer degradation is driven by **linkage drag**.
 
-[![Phase](https://img.shields.io/badge/Phase-P5%20Mosaics%20Running-blue)](#current-status)
-[![Gates](https://img.shields.io/badge/Gates%20G0%20%7C%20G1%20%7C%20G2%20%7C%20G4-PASSED-brightgreen)](#current-status)
+[![Phase](https://img.shields.io/badge/Phase-P6%20Complete-brightgreen)](#4-verified-findings-phases-p0p6-complete)
+[![Gates](https://img.shields.io/badge/Gates%20G0%20%7C%20G1%20%7C%20G2%20%7C%20G4-PASSED-brightgreen)](#4-verified-findings-phases-p0p6-complete)
+[![White Paper](https://img.shields.io/badge/Manuscript-REPORT.md-blue)](REPORT.md)
 
 ---
 
@@ -57,28 +58,32 @@ flowchart TD
 
 | Path | Purpose |
 | :--- | :--- |
+| **[`REPORT.md`](REPORT.md)** | **Full publication-grade white paper** covering Track 1, Track 2, Tests 1–3, and embedded figures (`fig1`–`fig11`) |
 | [`docs/METHODS.md`](docs/METHODS.md) | Mathematical formulations (CKA, $M_{\text{eff}}$, QTL LOD, Churchill–Doerge, untied Qwen2 mosaics) & script inventory |
 | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) | Founding experimental protocol & acceptance gates |
-| [`DECISIONS.md`](DECISIONS.md) | Gate evaluations (Pythia-1B/1.4B fallback -> `Qwen/Qwen2.5-0.5B` + `1.5B`), hyperparameters, and engineering fixes |
-| [`STATUS.md`](STATUS.md) | Live phase & gate execution tracker |
-| `train/` | `sft.py` (`style A/B/R`) and `grpo.py` (with verified sample dumping) |
-| `mosaic/` | `qwen2_mosaic.py` (`ensure_untied_for_mosaic`, `26`/`50`/`410` loci), `build.py`, `verify.py`, `phenotype.py` |
-| `metrics/` | `eval_checkpoint.py`, `cka.py`, `autocorr.py`, `meff.py`, `probes.py`, `kl.py`, `weights.py` |
-| `analysis/` | `qtl.py`, `extra_approaches.py`, `weight_overlap.py`, `pretrain_ld.py`, `plots.py`, `plots_extra.py` |
-| `results/` | Verified Phase P3 parquets (`metrics.parquet`, `metrics_qwen15.parquet`, `pretrain_ld.parquet`) & Gate G4 JSONs |
+| [`DECISIONS.md`](DECISIONS.md) | Gate evaluations, cross refinements, and engineering logs |
+| [`STATUS.md`](STATUS.md) | Phase & gate execution tracker (all phases P0–P6 complete) |
+| `train/` | `sft.py` (`style A/B/R`) and `grpo.py` (with `--conflict-honesty` & verified sample dumping) |
+| `mosaic/` | `qwen2_mosaic.py` (`ensure_untied_for_mosaic`, `26`/`50`/`410` loci), `build.py` (i.i.d. + crossover RIL), `verify.py`, `phenotype.py`, `phenotype_val.py` |
+| `metrics/` | `eval_checkpoint.py`, `eval_cka_clean.py`, `eval_strategy.py`, `probe_val.py`, `cka.py`, `autocorr.py`, `meff.py`, `probes.py`, `kl.py`, `weights.py` |
+| `analysis/` | `qtl.py` (whole-layer `depth_share_test`, all-pairs epistasis), `extra_approaches.py`, `weight_overlap.py`, `pretrain_ld.py`, `plots.py`, `plots_extra.py` |
+| `results/` | Verified parquets, JSON summaries, and publication figures (`results/figures/*.png`) |
 
 ---
 
-## 4. Current Status & Early Verified Findings (Phases P0–P4 Complete)
+## 4. Verified Findings (Phases P0–P6 Complete)
 
-* **Gate G0 & G4 (Mosaic Integrity):** `mosaic/verify.py` passed with `0.00e+00` numerical discrepancy across all 3 granularities (`G-layer=26`, `G-block=50`, `G-head=410`) on both `A0 x A2_s2` (`med_loss=2.8582 <= 3.0033`) and `A1_s0 x A3_s0` (`med_loss=2.8697 <= 3.0134`).
-* **Phase P3 (43 `Qwen2.5-0.5B` checkpoints + `Qwen2.5-1.5B` scale check):**
-  * **Base (`A0`)**: `reward=0.1717`, Pile `lm_loss=2.4863`, $\lambda_{\text{CKA}}=17.58$.
-  * **Pure GRPO (`A2`, matched)**: achieves matched task reward (`0.352–0.385`) with minimal forgetting ($\Delta\text{LM Loss} = +0.0013$ to $+0.0018$), low $\text{KL}_{\text{base}} = 0.236\text{–}0.267$, and sparse parameter updates (`5.7%–6.6%` changed).
-  * **SFT (`A1`, matched)**: incurs **~8× larger forgetting** ($\Delta\text{LM Loss} = +0.0122$ to $+0.0126$) and $\text{KL}_{\text{base}} = 1.45\text{–}1.54$.
-  * **SFT-then-GRPO (`A3`, matched)**: stays tightly anchored in `early` layers (`cka_to_base = 0.999952`) while shifting ~10× more in `deep` layers (`0.999508`).
-  * **Scale Comparison (`Qwen2.5-1.5B`)**: GRPO raises reward `0.2809 -> 0.4945` while modifying only `2.43%` of parameters ($\text{KL}_{\text{base}}=0.0604$, $\Delta\text{LM Loss}=+0.0008$).
-* **Phase P5 (In Progress):** Both GB10 nodes (`HDC4EU1`, `HDC4EU2`) are actively phenotyping all `4,608` recombinant mosaics, after which QTL scans (`qtl.py`), sparse subnetwork overlap (`weight_overlap.py`), figures (`fig1`–`fig9`), and the full white paper (`REPORT.md`) will be generated and pushed.
+See **[`REPORT.md`](REPORT.md)** for the full multi-approach analysis and all 11 figures. Key verified results:
+
+* **Shallow Layers Are Not Wiped (`H0` Supported, `H1 Mechanistic` Rejected):** Even after stripping token-0 outlier massive activations (`Test 1`, `clean_lambda = 10.61` vs `raw_lambda = 17.6`), `clean_cka_to_base_shallow > 0.999` across every arm (`A1`–`A5`) and early linear probes vary by `< 0.0003`.
+* **Linkage Drag in `A0xA2` vs. Deep Shift in `A1xA3_final`:** In pure GRPO (`A0xA2`, `2,304` mosaics), **Layer 2 & Layer 3 MLPs** (`L6`/`L8`, `L51`/`L68`) co-localize `reward` (`LOD 9.8–16.5`), `lm_loss` (`LOD 20.2–38.6`), and `kl` (`LOD 11.7–16.7`), with cross-seed `G-head` Jaccard = `0.522` (`lm_loss`, `p = 0.001`) and `0.518` (`kl`, `p = 0.001`). In `A1xA3_final` (`768` mosaics), the primary forgetting hotspot shifts to **Layer 21 (`L44`/`L374`, `lm_loss LOD 117.0–128.3`)**.
+* **Adjacent-Layer Epistasis (`Test 2`) & Crossover RIL (`Test 3`):** In `A0xA2 G-layer`, two-locus `reward` interaction LOD peaks at adjacent layers (`d=1` mean `0.581` / max `6.178`, `d=2` max `5.386` vs `d>=3` flat), and Markov haplotype blocks (`crossover_rate=0.15`) boost `reward` QTL detections from `3` to `12` (`R² 0.265 -> 0.376`).
+* **Behavioral "Shallow Values" (`Track 2`, Kokotajlo & Erdil 2026):** Conflicting RL (`A3_val_conflict`) wipes `A1_val` honesty (`63.5% -> 0.0%`, `100%` fabrication) while leaving internal solvability `capacity_acc` intact (`0.77–0.82` across layers `14–24`), rotating only the deep readout (`transfer_acc`, layers `19–22`). Value adherence maps to **Layer 13 (`L28`, `LOD = 4.85`)**, separate from shallow `L1–3` forgetting.
+* **KL Law (`H2` Supported):** `kl_to_base` alone explains `R² = 0.892` of forgetting (`M0`), rising to `R² = 0.949` with `weight_frac_changed` (`M1`); early CKA (`F_p = 0.692`) and early `M_eff` (`F_p = 0.082`) add no significant variance.
+
+![Track 1 QTL Linkage Drag](results/figures/fig5_qtl_lod_A0xA2_G-block_lm_loss.png)
+![Tests 1-3 Clean CKA, Epistasis Distance, and Crossover RIL](results/figures/fig10_tests_1_2_3.png)
+![Track 2 Behavioral Shallow Values](results/figures/fig11_track2_shallow_values.png)
 
 ---
 

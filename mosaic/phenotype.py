@@ -12,7 +12,7 @@ from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 from data.countdown_gen import score_completion
 from data.modarith_gen import score_modarith
 from metrics.kl import compute_policy_kl
-from mosaic.build import build_mosaic_state_dict, list_loci, sample_genotype
+from mosaic.build import build_mosaic_state_dict, list_loci, sample_crossover_genotype, sample_genotype
 from mosaic.qwen2_mosaic import ensure_untied_for_mosaic
 
 
@@ -93,6 +93,7 @@ def main() -> None:
     ap.add_argument("--n-reward-prompts", type=int, default=500)
     ap.add_argument("--n-lm-seqs", type=int, default=200)
     ap.add_argument("--n-kl-prompts", type=int, default=200)
+    ap.add_argument("--crossover-rate", type=float, default=0.0, help="If >0, sample contiguous Markov haplotype blocks with this per-locus crossover rate")
     args = ap.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -144,7 +145,10 @@ def main() -> None:
     kl_prompt_strs = [p["prompt"] for p in countdown_prompts[: args.n_kl_prompts]]
 
     for m_id in range(args.n_mosaics):
-        genotype = sample_genotype(len(loci), p_b=0.5, rng=rng)
+        if args.crossover_rate > 0.0:
+            genotype = sample_crossover_genotype(len(loci), crossover_rate=args.crossover_rate, p_init=0.5, rng=rng)
+        else:
+            genotype = sample_genotype(len(loci), p_b=0.5, rng=rng)
         if m_id in done_ids:
             continue
         mosaic_sd = build_mosaic_state_dict(pa_sd, pb_sd, config, args.granularity, genotype)

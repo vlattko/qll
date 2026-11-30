@@ -94,6 +94,20 @@ def sample_genotype(n_loci: int, p_b: float = 0.5, rng=None) -> str:
     return ''.join(str(int(b)) for b in bits)
 
 
+def sample_crossover_genotype(n_loci: int, crossover_rate: float = 0.15, p_init: float = 0.5, rng=None) -> str:
+    """Sample a Markov haplotype genotype with per-locus recombination probability `crossover_rate`."""
+    import numpy as np
+    if rng is None:
+        rng = np.random.default_rng()
+    state = int(rng.random() < p_init)
+    bits = [state]
+    for _ in range(1, n_loci):
+        if rng.random() < crossover_rate:
+            state = 1 - state
+        bits.append(state)
+    return ''.join(str(b) for b in bits)
+
+
 def build_mosaic_state_dict(
     pa_sd: dict,
     pb_sd: dict,

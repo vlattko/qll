@@ -132,7 +132,7 @@ def epistasis_scan(
 def depth_share_test(
     effects: np.ndarray, layers: list[int | None], num_layers: int, n_perm: int = 1000, seed: int = 42
 ) -> dict:
-    """Test whether shallow loci (layer < floor(L/4)) explain disproportionate variance."""
+    """Test whether shallow loci (layer < floor(L/4)) explain disproportionate variance via whole-layer permutation."""
     shallow_cut = max(1, num_layers // 4)
     layer_mask = np.array([l is not None for l in layers], dtype=bool)
     eff_layers = np.abs(effects[layer_mask]) ** 2
@@ -142,15 +142,27 @@ def depth_share_test(
     obs_share = float(np.sum(eff_layers[shallow_mask]) / tot) if tot > 1e-18 else 0.0
     exp_share = float(np.mean(shallow_mask)) if len(shallow_mask) else 0.0
 
+    # Aggregate variance per layer so correlated loci within a layer move together in permutations
+    unique_layers = np.unique(l_vals)
+    layer_effs = np.array([np.sum(eff_layers[l_vals == l]) for l in unique_layers], dtype=np.float64)
+    n_shallow_layers = int(np.sum(unique_layers < shallow_cut))
+
     rng = np.random.default_rng(seed)
     exceed = 0
-    for _ in range(n_perm):
-        perm_shallow = rng.permutation(shallow_mask)
-        sh = float(np.sum(eff_layers[perm_shallow]) / tot) if tot > 1e-18 else 0.0
-        if sh >= obs_share:
-            exceed += 1
+    if tot > 1e-18 and len(unique_layers) > 0 and n_shallow_layers > 0:
+        for _ in range(n_perm):
+            idx = rng.choice(len(unique_layers), size=n_shallow_layers, replace=False)
+            sh = float(np.sum(layer_effs[idx]) / tot)
+            if sh >= obs_share:
+                exceed += 1
     p_val = (exceed + 1) / (n_perm + 1)
-    return {"observed_share": obs_share, "expected_share": exp_share, "shallow_cut": shallow_cut, "p_value": float(p_val)}
+    return {
+        "observed_share": obs_share,
+        "expected_share": exp_share,
+        "shallow_cut": shallow_cut,
+        "n_unique_layers": int(len(unique_layers)),
+        "p_value": float(p_val),
+    }
 
 
 def h3_reproducibility(sig_sets_by_seed: dict[int, set[int]], n_loci: int, n_perm: int = 1000, seed: int = 42) -> dict:
@@ -185,10 +197,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Run recombinant QTL scans on results/mosaics.parquet")
     ap.add_argument("--input", default="results/mosaics.parquet")
     ap.add_argument("--out-dir", default="results")
-    ap.add_argument("--num-layers", type=int, default=16)
-    ap.add_argument("--num-heads", type=int, default=8)
-    ap.add_argument("--num-kv-heads", type=int, default=None)
-    ap.add_argument("--model-type", default="gpt_neox")
+    ap.add_argument("--num-layers", type=int, default=24)
+    ap.add_argument("--num-heads", type=int, default=14)
+    ap.add_argument("--num-kv-heads", type=int, default=2)
+    ap.add_argument("--model-type", default="qwen2")
+    ap.add_argument("--phenotypes", default="reward,lm_loss,kl", help="Comma-separated phenotype columns to scan")
     ap.add_argument("--n-perm", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
@@ -197,15 +210,25 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     df = pd.read_parquet(args.input)
 
+    phenotypes = [p.strip() for p in args.phenotypes.split(",") if p.strip()]
+    if "kl" in phenotypes and "kl" not in df.columns and "kl_to_pa" in df.columns:
+        phenotypes = ["kl_to_pa" if p == "kl" else p for p in phenotypes]
+    phenotypes = [p for p in phenotypes if p in df.columns]
+
     qtl_rows = []
+    epi_rows = []
     summary = {"scans": [], "h3_reproducibility": {}}
 
     for (cross, gran), cg_df in df.groupby(["cross", "granularity"]):
         layers = locus_layer_map(gran, args.num_layers, args.num_heads, num_kv_heads=args.num_kv_heads, model_type=args.model_type)
-        for pheno in ["reward", "lm_loss", "kl"]:
+        for pheno in phenotypes:
             sig_by_seed: dict[int, set[int]] = {}
             for seed_val, sub in cg_df.groupby("seed"):
                 X = unpack_genotypes(sub)
+                assert len(layers) == X.shape[1], (
+                    f"Locus count mismatch for {cross} {gran}: len(layers)={len(layers)} != X.shape[1]={X.shape[1]} "
+                    f"(check --num-layers={args.num_layers}, --num-heads={args.num_heads}, --num-kv-heads={args.num_kv_heads}, --model-type={args.model_type})"
+                )
                 y = sub[pheno].to_numpy(dtype=np.float64)
                 fb = X.mean(axis=1)
                 lods = single_locus_lods(X, y, fb)
@@ -216,9 +239,28 @@ def main() -> None:
                 effects = ridge.coef_
 
                 ds_res = depth_share_test(effects, layers, args.num_layers, n_perm=args.n_perm, seed=args.seed)
-                top_k = min(20, X.shape[1])
+                top_k = X.shape[1] if X.shape[1] <= 30 else min(20, X.shape[1])
                 top_idx = np.argsort(lods)[-top_k:]
                 epi = epistasis_scan(X, y, fb, top_idx, n_perm=min(200, args.n_perm), seed=args.seed)
+
+                for i, j, e_lod in epi["pairs"]:
+                    li, lj = layers[i], layers[j]
+                    ldist = abs(li - lj) if (li is not None and lj is not None) else None
+                    epi_rows.append(
+                        {
+                            "cross": cross,
+                            "granularity": gran,
+                            "seed": int(seed_val),
+                            "phenotype": pheno,
+                            "locus_i": int(i),
+                            "locus_j": int(j),
+                            "layer_i": li,
+                            "layer_j": lj,
+                            "layer_dist": ldist,
+                            "lod": float(e_lod),
+                            "threshold_95": float(epi["threshold_95"]),
+                        }
+                    )
 
                 sig_set = set()
                 for loc_idx in range(X.shape[1]):
@@ -257,6 +299,8 @@ def main() -> None:
             summary["h3_reproducibility"][f"{cross}|{gran}|{pheno}"] = h3
 
     pd.DataFrame(qtl_rows).to_parquet(out_dir / "qtl.parquet", index=False)
+    if epi_rows:
+        pd.DataFrame(epi_rows).to_parquet(out_dir / "epistasis_pairs.parquet", index=False)
     (out_dir / "qtl_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"Saved {len(qtl_rows)} QTL rows to {out_dir / 'qtl.parquet'}")
 
