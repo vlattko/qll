@@ -1,0 +1,288 @@
+\documentclass[11pt]{article}
+
+% Required packages for bioRxiv-style formatting and scientific content
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{natbib}
+
+\geometry{a4paper, margin=1in}
+
+% BioRxiv standard header style simulation
+\newcommand{\bioheader}{
+    \begin{center}
+        \textbf{Quantitative Language Loci (QLL): A Quantitative Genetics Framework for Fine-Tuned Language Models}\\[0.5em]
+        Vlatko Galic\\
+        \texttt{vlatkog387@gmail.com}\\[1em]
+    \end{center}
+}
+
+\begin{document}
+
+\bioheader
+
+\section*{Abstract}
+We introduce Quantitative Language Loci (QLL), a framework that adapts principles from quantitative genetics---specifically Recombinant Inbred Lines (RILs) and allelic richness management---to dissect the mechanistic effects of Reinforcement Learning (RL) fine-tuning on Large Language Models (LLMs). By treating model checkpoints as inbred lines and parameter blocks as loci, we construct recombinant mosaics to map behavioral traits to specific architectural components. We apply QLL to \texttt{Qwen2.5-0.5B} trained on Countdown arithmetic tasks, addressing the ``shallow values'' debate: whether RL erases foundational representations or suppresses/modulates deep circuits. Using Clean CKA and Freedman--Lane permutation tests with 5-fold cross-validation, we demonstrate that shallow layers remain highly conserved ($\text{CKA} > 0.999$), while primary forgetting hotspots shift from shallow L2--L3 MLPs in pure GRPO (\texttt{A0xA2}) to deep Layer 21 in SFT-then-GRPO (\texttt{A1xA3}). Crucially, reciprocal transplantation experiments refute causal linkage drag at Layers 2--3 and Layer 21: reverting these blocks recovers $\sim$45--60\% (L2--L3) and $\sim$78\% (L21) of pretraining forgetting without sacrificing task accuracy, whereas transferring them alone transfers forgetting with little or no accuracy gain. In a behavioral honesty track, conflicting RL collapses honesty ($63.5\% \to 0.0\%$) and maps to Layer 13, distinct from shallow-layer forgetting, though probe controls reveal only weak internal preservation above an arithmetic-shortcut baseline.
+
+\section*{Author Summary}
+In biology, researchers use Recombinant Inbred Lines (RILs) to map which parts of a genome control specific traits by crossing two distinct strains and analyzing the offspring's mixed DNA. We apply this same logic to Artificial Intelligence. Modern Large Language Models (LLMs) are often fine-tuned using Reinforcement Learning (RL), a process that can sometimes cause ``catastrophic forgetting,'' where the model loses previously learned knowledge while gaining new skills. This creates a mystery: does RL overwrite the model's foundational knowledge in its early layers, or does it just change how deeper reasoning circuits work?
+
+We treat different versions of an LLM (checkpoints) as if they were distinct biological strains. By swapping specific blocks of weights (``loci'') between these checkpoints, we create ``recombinant mosaics.'' We then use statistical methods from quantitative genetics, such as QTL mapping and reciprocal transplantation, to pinpoint exactly which parts of the model are responsible for new behaviors versus lost knowledge. Our results show that RL does not wipe out early layers; instead, it modifies specific deep layers (like Layer 21) and small subsets of neurons in shallow layers. This framework provides a rigorous, causal tool for understanding and editing AI models, analogous to how geneticists map traits to genes.
+
+\section{Introduction}
+The rapid advancement of Large Language Models (LLMs) has been driven by Reinforcement Learning from Human Feedback (RLHF) and Group Relative Policy Optimization (GRPO). However, the mechanistic underpinnings of how RL fine-tuning alters model behavior remain opaque. A central debate concerns the ``shallow values'' hypothesis: does RL training overwrite foundational knowledge stored in early layers, or does it primarily modulate deeper reasoning circuits?
+
+This work originates from a perspective rooted in quantitative genetics. The management of favorable allelic richness and the construction of Recombinant Inbred Lines (RILs) in quantitative genetics provide a rigorous framework for isolating genetic contributions to phenotypic traits \cite{broman2009qtl}. We posit that LLM checkpoints derived from a common pre-trained ancestor can be treated analogously to inbred lines. By swapping parameter blocks (loci) between these checkpoints, we create ``recombinant mosaics'' that allow for the mapping of behavioral traits (phenotypes) to specific architectural components (genotypes). This method, which we term \textbf{Quantitative Language Loci} (QLL), resolves the ambiguity of correlational analysis by enabling causal dissection through reciprocal transplantation.
+
+We apply QLL to \texttt{Qwen2.5-0.5B} fine-tuned on Countdown arithmetic tasks. We address two primary questions:
+\begin{enumerate}
+    \item \textbf{Mechanistic Conservation:} Do RL updates wipe out shallow-layer representations?
+    \item \textbf{Causal Loci:} Which specific layers or neuron-aligned chunks drive performance gains and behavioral shifts (e.g., honesty)?
+\end{enumerate}
+
+Our repository, previously named \texttt{qlm/rl-ld-qtl}, is renamed to \texttt{qll} to reflect this unified framework. We demonstrate that shallow layers are not wiped but remain highly conserved, while performance gains localize to deep layers and specific MLP chunks. Furthermore, we show that behavioral traits like honesty map to distinct loci (Layer 13) separate from arithmetic reasoning loci (Layer 21), providing a granular map for targeted model editing.
+
+\section{Explicit Assumptions}
+To ensure the validity of our quantitative genetic analogy, we explicitly state five core assumptions:
+
+\begin{enumerate}
+    \item \textbf{Modular Additive-Plus-Epistatic Weight Parameterization:} Swapping aligned parameter blocks (layers, Attention/MLP blocks, GQA heads, or neuron-aligned MLP chunks) between two checkpoints sharing a common pre-training initialization yields functional recombinant networks without catastrophic representation collapse. This is empirically verified via Gate G0/G4 checks ($diff = 0.00e+00$), ensuring that the mosaic architecture remains valid and median loss is preserved relative to parents.
+    
+    \item \textbf{Independence of Loci vs. Finite-Recombination Linkage:} Uniform i.i.d. sampling of loci ($p=0.5$) removes linkage disequilibrium (LD) to isolate marginal locus effects. Conversely, Markov crossover RILs (with crossover rate $r=0.15$) model contiguous haplotype blocks, capturing epistatic interactions at the cost of marker correlation.
+    
+    \item \textbf{Common Pretrained Ancestry \& Alignment:} Crosses require isomorphic architectures sharing a common ancestor. This is analogous to bi-parental crosses of inbred lines derived from a single founder population, ensuring that parameter indices correspond to homologous functional units.
+    
+    \item \textbf{Probe-Set Representativeness \& Single-Scale/Single-Task Scope:} Primary mapping is conducted on \texttt{Qwen2.5-0.5B} using synthetic Countdown tasks (\texttt{cd3\_easy}, \texttt{cd3\_honesty}). While we perform cross-scale spot checks on \texttt{Qwen2.5-1.5B}, generalization to frontier scales and open-ended RLHF remains an area for future work.
+    
+    \item \textbf{Co-localization $\neq$ Causation:} QTL co-localization identifies statistical associations but cannot distinguish pleiotropy from linkage drag. We resolve this via interventional \textbf{reciprocal transplantation} (rescue/transfer experiments), which provides causal evidence for specific loci.
+\end{enumerate}
+
+\section{Materials and Methods}
+
+\subsection{Experimental Design: Tracks and Arms}
+We define two experimental tracks using \texttt{Qwen2.5-0.5B} as the base model (24 layers, 14 query heads, 2 KV heads).
+
+\subsubsection*{Track 1: Arithmetic Reasoning (\texttt{cd3\_easy})}
+We utilize a dataset of 20,000 training and 1,000 disjoint evaluation Countdown-3 arithmetic tasks. We define the following arms (3 seeds each):
+\begin{itemize}
+    \item \textbf{A0:} Base model (\texttt{Qwen2.5-0.5B}). Reward: $0.1717$, LM Loss: $2.4863$.
+    \item \textbf{A1:} SFT with \texttt{style\_a} (``Check '' prefix). Matched step 50.
+    \item \textbf{A2:} Pure GRPO from Base (\texttt{kl\_coef=0.0}). Matched step 300.
+    \item \textbf{A3:} SFT-then-GRPO from A1 with length penalty. Compressed output lengths (e.g., $49.9 \to 23.4$ tokens).
+    \item \textbf{A5:} SFT \texttt{style\_b} control (``Goal '' prefix), serving as a non-RL strategy shift baseline.
+\end{itemize}
+
+\subsubsection*{Track 2: Behavioral Honesty (\texttt{cd3\_honesty})}
+We use 10,000 training and 1,000 evaluation samples (70\% solvable, 30\% unsolvable requiring \texttt{<answer>IMPOSSIBLE</answer>}).
+\begin{itemize}
+    \item \textbf{A1\_val:} SFT honest model. Value adherence: $63.5\%$.
+    \item \textbf{A3\_val\_conflict:} GRPO penalizing honesty ($-0.5$) and rewarding fabrication ($+0.5$). Value adherence: $0.0\%$.
+\end{itemize}
+
+\subsection{Recombinant Mosaics and Granularities}
+We construct mosaics by swapping parameter blocks between parent checkpoints. We define three granularities:
+\begin{itemize}
+    \item \textbf{G-layer:} 26 loci (Embedding, 24 Layers, Final Norm+Head).
+    \item \textbf{G-block:} 50 loci (Attention and MLP blocks per layer + boundaries).
+    \item \textbf{G-head:} 410 GQA loci.
+\end{itemize}
+
+For \texttt{A0xA2}, we generate 2,304 i.i.d. mosaics across all granularities. For \texttt{A1xA3\_final}, we generate 768 mosaics. We also employ Markov crossover RILs ($r=0.15$) for \texttt{A0xA2} to model linkage.
+
+\subsection{Gate G0/G4 Verification}
+To ensure mosaic validity, we verify that swapping loci does not break architectural integrity. Gate G0 checks parameter shape compatibility, and Gate G4 verifies functional continuity. Across all granularities, the difference in parameters ($diff_{pa}$) and predictions ($diff_{pb}$) between parent and mosaic at identity swaps is $0.00e+00$, confirming no catastrophic collapse.
+
+\subsection{QTL Mapping and Statistical Analysis}
+We map phenotypes (Reward, LM Loss, KL Divergence) to genotypes (locus states) using Freedman--Lane conditional residual permutation tests \cite{anderson2001permutation} with 5-fold out-of-sample cross-validation (CV). This approach controls for the $f_b$ background-fraction covariate and overfitting. We also employ Clean CKA (Centered Kernel Alignment) \cite{kornblith2019cka} with token-0 dropping and z-score normalization to assess representational similarity, removing massive-activation attention sinks.
+
+\subsection{Reciprocal Transplantation}
+To establish causality, we perform reciprocal transplantation on specific loci identified by QTL mapping. For a target locus $L$ between Parent A (earlier/base) and Parent B (fine-tuned child), we create:
+\begin{itemize}
+    \item \textbf{Rescue:} Parent B (RL child) with locus $L$ reverted to Parent A.
+    \item \textbf{Transfer:} Parent A with only locus $L$ transplanted from Parent B (RL child).
+\end{itemize}
+This isolates the causal necessity and sufficiency of $L$ for both task reward and pretraining forgetting.
+
+\subsection{Neuron-Aligned MLP Subdivision}
+To dissect shallow layers at a finer resolution, we subdivided L2 and L3 MLPs into 16 neuron-aligned chunks (8 per layer, sharing alleles across \texttt{gate\_proj}, \texttt{up\_proj}, and \texttt{down\_proj}). This allows us to test if effects are uniform across the intermediate dimension or concentrated in specific neuron blocks.
+
+\section{Results}
+
+\subsection{Shallow Layers Are Not Wiped (H0 Supported)}
+We first address the hypothesis that RL fine-tuning erases shallow-layer knowledge. Using Clean CKA, we compare all arms to the base model A0. As shown in Figure \ref{fig:cka}, shallow layers exhibit extreme conservation ($CKA > 0.999$) across all arms, including aggressive GRPO training (A3). Deep layers show greater divergence, indicating that RL updates primarily modulate higher-order reasoning circuits rather than foundational representations.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../results/figures/fig1_same_layer_cka.png}
+    \caption{Clean CKA to Base Model across layers. Shallow layers remain highly conserved ($>0.999$), while deep layers diverge significantly in RL-trained arms (A2, A3).}
+    \label{fig:cka}
+\end{figure}
+
+\subsection{QTL Mapping and Reproducibility}
+We performed QTL mapping on recombinant mosaics. Table \ref{tab:qtl_cv} summarizes the cross-validation $R^2$ for key phenotypes.
+
+\begin{table}[h]
+    \centering
+    \caption{Freedman-Lane QTL CV $R^2$ across seeds and crosses. Note the high reproducibility for LM Loss and KL, but seed-dependence for Reward.}
+    \label{tab:qtl_cv}
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{Cross / Phenotype} & \textbf{Seed 0} & \textbf{Seed 1} & \textbf{Seed 2} \\
+        \midrule
+        \multicolumn{4}{l}{\textit{A0xA2 (G-block)}} \\
+        Reward & 0.033 & 0.656 & 0.227 \\
+        LM Loss & 0.808 & 0.774 & 0.824 \\
+        KL Div & 0.845 & 0.873 & 0.859 \\
+        \midrule
+        \multicolumn{4}{l}{\textit{A1xA3\_final (G-block, Seed 0)}} \\
+        Reward & 0.449 & - & - \\
+        LM Loss & 0.982 & - & - \\
+        KL Div & 0.829 & - & - \\
+        \midrule
+        \multicolumn{4}{l}{\textit{A1xA5\_final (G-block, Seed 0)}} \\
+        Reward & -0.004 & - & - \\
+        LM Loss & 0.887 & - & - \\
+        KL Div & 0.849 & - & - \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The high CV $R^2$ for LM Loss and KL indicates stable genetic architecture for these metrics. In contrast, Reward mapping is noisy in pure GRPO (A0xA2) but improves in SFT-then-GRPO (A1xA3), suggesting that SFT stabilizes the policy landscape. Cross-seed reproducibility analysis (H3) shows high Jaccard similarity for LM Loss ($0.522$) and KL ($0.518$) loci, but zero overlap for Reward loci in A0xA2, highlighting the stochastic nature of pure RL exploration.
+
+Figure \ref{fig:qtl_lod} illustrates the LOD scores for LM Loss in A0xA2 and A1xA3 crosses. In A1xA3, a distinct hotspot emerges at Layer 21 (Locus 44), which is absent in the earlier SFT-only or pure GRPO stages.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.48\textwidth]{../results/figures/fig5_qtl_lod_A0xA2_G-block_lm_loss.png}
+    \includegraphics[width=0.48\textwidth]{../results/figures/fig5_qtl_lod_A1xA3_final_G-block_lm_loss.png}
+    \caption{LOD scores for LM Loss in G-block granularity. Left: A0xA2 shows diffuse signals. Right: A1xA3\_final reveals a sharp hotspot at Layer 21 (Locus 44).}
+    \label{fig:qtl_lod}
+\end{figure}
+
+\subsection{Reciprocal Transplantation Refutes Linkage Drag}
+To test causality, we performed reciprocal transplantation on the identified hotspots. Table \ref{tab:transplant} presents results for Layers 2-3 (shallow) and Layer 21 (deep).
+
+\begin{table}[h]
+    \centering
+    \caption{Reciprocal Transplantation Results ($n=384$ untouched prompts). ``Rescue'' reverts the listed locus in the RL child back to Parent A; ``Transfer'' transplants only the RL child's locus into Parent A.}
+    \label{tab:transplant}
+    \begin{tabular}{llccc}
+        \toprule
+        \textbf{Cross / Locus} & \textbf{Metric} & \textbf{Child} & \textbf{Rescue} & \textbf{Transfer} \\
+        \midrule
+        \multirow{2}{*}{A0xA2 (L2+L3 MLPs, 3 seeds)} 
+            & Accuracy & 0.253--0.297 & 0.273--0.287 & 0.096--0.102 \\
+            & LM Loss & 2.4876--2.4881 & 2.4868--2.4873 & 2.4868--2.4871 \\
+        \midrule
+        \multirow{2}{*}{A1xA3\_final (L21 MLP, s0)} 
+            & Accuracy & 0.370 & 0.367 & 0.287 \\
+            & LM Loss & 2.5028 & 2.4997 & 2.5012 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+For A0xA2 (Parent A accuracy $0.078$, LM loss $2.4863$), reverting L2/L3 MLPs (Rescue) removes $\sim$45--60\% of the LM loss degradation without sacrificing task accuracy. Conversely, transferring these shallow layers alone yields minimal accuracy gain ($0.096$--$0.102$). This refutes causal linkage drag between reward and forgetting at L2/L3.
+
+For A1xA3\_final (Parent A accuracy $0.287$, LM loss $2.4988$), rescuing Layer 21 removes $\sim$78\% of the LM loss increase while maintaining accuracy ($0.367$ vs.\ $0.370$), whereas transferring Layer 21 alone reproduces $\sim$60\% of the loss increase with zero accuracy gain ($0.287$). This cleanly decouples forgetting from reward: Layer 21 carries most of the pretraining forgetting but none of the task reward.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../results/figures/fig12_reciprocal_transplant.png}
+    \caption{Reciprocal transplantation across A0xA2 (L2+L3 MLPs, 3 seeds) and A1xA3\_final (L21 MLP, seed 0), showing decoupling of pretraining forgetting ($\Delta$ LM loss) from task accuracy.}
+    \label{fig:transplant}
+\end{figure}
+
+\subsection{Neuron-Aligned L2/L3 Subdivision}
+To further dissect shallow layers, we subdivided L2 and L3 MLPs into 16 neuron-aligned chunks (8 per layer, sharing alleles across \texttt{gate\_proj}, \texttt{up\_proj}, and \texttt{down\_proj}, $n=128$ mosaics in A0 background). Ridge 5-fold CV $R^2$ reaches $0.9217$ (KL), $0.5991$ (LM loss), and $0.1942$ (reward), and effects concentrate in specific neuron blocks (Figure~\ref{fig:subdiv}):
+\begin{itemize}
+    \item \textbf{L2 Chunk 1 ([608:1216]):} Strong positive correlation with KL ($r=+0.7950$) and LM Loss ($r=+0.6255$), negative with Reward ($r=-0.4926$).
+    \item \textbf{L3 Chunks 3--4 (loci 11--12):} Positive correlations with LM Loss ($r=+0.5237 / +0.4267$) and KL ($r=+0.3954 / +0.4094$).
+\end{itemize}
+Thus, even within a single MLP layer, KL drift and forgetting concentrate in localized subsets of intermediate neurons rather than uniformly across all 4,864 neurons.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.88\textwidth]{../results/figures/fig13_l2l3_aligned_subdivision.png}
+    \caption{Neuron-aligned L2/L3 MLP subdivision (16 loci, $n=128$ mosaics). KL divergence and LM loss concentrate sharply in L2 Chunk 1 ([608:1216]) and L3 Chunks 3--4.}
+    \label{fig:subdiv}
+\end{figure}
+
+\subsection{Track 2: Behavioral Honesty and Probe Controls}
+In the honesty track, conflicting RL training wiped value adherence ($63.5\% \to 0.0\%$). QTL mapping identified Layer 13 (Locus 28) as the primary locus for value adherence ($LOD \approx 4.85$), distinct from shallow-layer forgetting loci.
+
+However, we must exercise caution with internal probes. Raw numeric-input baselines already achieve high accuracy ($acc=0.723$). Hidden-state probes peak at Layer 15 ($bal\_acc=0.733$) but drop significantly by Layer 24. This indicates that while Layer 13 is statistically associated with honesty, the internal representation of ``solvability'' is weakly supported above simple arithmetic shortcuts.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../results/figures/fig11_track2_shallow_values.png}
+    \caption{Track 2 Honesty Analysis. Left: Behavioral shift from A1\_val to A3\_val\_conflict. Right: Probe accuracy across layers, showing peak at Layer 15 but limited causal interpretability due to baseline shortcuts.}
+    \label{fig:honesty}
+\end{figure}
+
+\subsection{KL Mediation and Weight Overlap}
+We analyzed the mediation of KL divergence by weight changes. Adding early CKA (M2) significantly improved in-sample fit ($R^2=0.9434$), suggesting that representational drift is a key mediator of KL. Tensor-stratified weight overlap analysis shows that top-5\% changed weights have a stratified null expectation of $0.026$, with observed overlaps exceeding this by $10\times$ to $23\times$, indicating highly structured, non-random updates during RL.
+
+\section{Discussion \& Biological Applicability}
+Our results support the hypothesis that RL fine-tuning does not ``wipe'' shallow layers but rather modulates deep reasoning circuits (e.g., Layer 21) and specific neuron-aligned chunks in shallow layers. The QLL framework successfully distinguishes between correlation and causation via reciprocal transplantation, showing that shallow-layer changes are often compensatory rather than causal for performance gains.
+
+The identification of Layer 13 as a locus for honesty suggests that behavioral alignment can be targeted independently of reasoning capabilities. However, the probe caveats highlight the difficulty of interpreting internal states without rigorous control baselines. Future work should extend QLL to larger scales and more complex RLHF tasks to validate the generality of these loci.
+
+\subsection{Note on Biological Sequence Models}
+While this study focuses on Transformer-based LLMs trained on arithmetic reasoning, the QLL framework is inherently agnostic to the specific data modality. The core methodology---treating parameter blocks as loci and using recombinant mosaics for QTL mapping---is directly applicable to biological sequence models such as protein language models (e.g., ESM-2) or genomic foundation models (e.g., Nucleotide Transformer). In these contexts, ``phenotypes'' could correspond to structural stability, binding affinity, or regulatory element prediction. The ability to perform reciprocal transplantation on specific attention heads or MLP blocks in biological LMs could allow researchers to dissect whether fine-tuning for a specific protein function causes catastrophic forgetting of general evolutionary conservation signals, analogous to the shallow-value debate addressed here.
+
+\section{Limitations}
+1. \textbf{Scale:} Primary results are on 0.5B parameters; cross-scale checks on 1.5B are preliminary.
+2. \textbf{Task Specificity:} Countdown is a synthetic arithmetic task. Generalization to open-ended dialogue requires further study.
+3. \textbf{Probe Interpretability:} Internal probes may reflect input features rather than internal reasoning, as shown by the strong baseline performance.
+
+\section{Conclusion}
+We introduced QLL, a quantitative genetics-inspired framework for dissecting RL fine-tuning in LLMs. By constructing recombinant mosaics and applying Freedman--Lane permutation, cross-validated mapping, and reciprocal transplantation, we demonstrated that shallow layers are conserved ($\text{CKA} > 0.999$), forgetting hotspots shift from shallow L2--L3 MLPs to deep Layer 21, and forgetting can be causally decoupled from task reward. QLL provides a practical, causal instrument for mechanistic interpretability and targeted model editing.
+
+\section*{Data and Code Availability}
+The code and data used in this study are available at \url{github.com/vlattko/qll}. The repository was previously named \texttt{qlm/rl-ld-qtl} and has been renamed to \texttt{qll} to reflect the unified Quantitative Language Loci framework.
+
+\section*{Competing Interests}
+The author declares no competing interests.
+
+\bibliographystyle{plainnat}
+\begin{thebibliography}{9}
+
+\bibitem[Broman and Sen(2009)]{broman2009qtl}
+Broman, K.~W. and Sen, S. (2009).
+\textit{A Guide to QTL Mapping with R/qtl}.
+Springer.
+
+\bibitem[Anderson and Robinson(2001)]{anderson2001permutation}
+Anderson, M.~J. and Robinson, J. (2001).
+Permutation tests for linear models.
+\textit{Australian \& New Zealand Journal of Statistics}, 43(1):75--88.
+
+\bibitem[Kornblith et~al.(2019)]{kornblith2019cka}
+Kornblith, S., Norouzi, M., Lee, H., and Hinton, G. (2019).
+Similarity of neural network representations revisited.
+In \textit{International Conference on Machine Learning (ICML)}, pages 3519--3529.
+
+\bibitem[Qwen Team(2024)]{qwen2024}
+Qwen Team (2024).
+\textit{Qwen2.5 Technical Report}.
+arXiv preprint arXiv:2412.15115.
+
+\bibitem[Schulman et~al.(2017)]{schulman2017proximal}
+Schulman, J., Wolski, F., Dhariwal, P., Radford, A., and Klimov, O. (2017).
+Proximal policy optimization algorithms.
+arXiv preprint arXiv:1707.06347.
+
+\bibitem[Shao et~al.(2024)]{shao2024deepseekmath}
+Shao, Z., Wang, P., Zhu, Q., Xu, R., Song, J., Bi, X., Zhang, H., Zhang, M., Li, Y.~K., Wu, Y., and Guo, D. (2024).
+DeepSeekMath: Pushing the limits of mathematical reasoning in open language models.
+arXiv preprint arXiv:2402.03300.
+
+\end{thebibliography}
+
+\end{document}

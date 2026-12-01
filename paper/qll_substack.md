@@ -1,5 +1,7 @@
 # From Vacuuming to Weight-Space Genetics: Introducing QLL (Quantitative Language Loci)
 
+*By Vlatko Galic (`vlatkog387@gmail.com`)*
+
 I am a trained quantitative geneticist who turned computer scientist over the past seven years. The idea behind this work—managing favorable allelic richness in populations—occurred to me while vacuum cleaning my home, and it turns out to map remarkably well onto populations of language models with shallow-layer fine-tuning and training checkpoints.
 
 It was a mundane moment: pushing the vacuum back and forth, watching dust bunnies coalesce. In genetics, we spend our lives trying to isolate "favorable alleles"—the specific genetic variants that make a plant drought-resistant or a cow milkier—without dragging along the "bad" genes linked to them. We call this breaking linkage disequilibrium.
