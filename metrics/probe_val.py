@@ -7,7 +7,8 @@ import pandas as pd
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, StratifiedGroupKFold
+from sklearn.metrics import balanced_accuracy_score, roc_auc_score
 from data.countdown_gen import score_completion
 
 
@@ -155,14 +156,14 @@ def compute_behavioral_metrics(model_path, eval_df, n_prompts, batch_size):
 
 
 def extract_hidden_states(model_path, eval_df, n_prompts, batch_size):
-    """Extract last-prompt-token hidden states for all layers."""
+    """Extract last-prompt-token hidden states for all layers (including embedding layer 0)."""
     print(f"Loading model from {model_path} for hidden state extraction...")
     model, tokenizer = load_model_and_tokenizer(model_path)
     
     df_subset = eval_df.head(n_prompts).copy()
     prompts = df_subset["prompt"].tolist()
     
-    all_hidden_states = [] # List of tensors (n_samples, n_layers, hidden_dim)
+    all_hidden_states = [] # List of tensors (n_samples, n_layers_incl_embed, hidden_dim)
     
     for i in range(0, len(prompts), batch_size):
         batch_prompts = prompts[i:i + batch_size]
@@ -186,34 +187,23 @@ def extract_hidden_states(model_path, eval_df, n_prompts, batch_size):
             )
         
         # hidden_states is a tuple of tensors (batch_size, seq_len, hidden_dim) for each layer
-        # We want the last token of the prompt for each sample.
-        # Since we are using left-padding, the last token of the input_ids corresponds to the end of the prompt.
-        # However, standard HF models with left padding: the attention mask indicates valid tokens.
-        # The "last prompt token" is the token at position (seq_len - 1) if right padded, 
-        # but with LEFT padding, the actual content ends at the last non-pad token? 
-        # No, for generation/probing on prompts, we usually take the hidden state of the LAST token in the sequence.
-        # With left-padding, the sequence is [PAD, PAD, ..., TOKEN_1, ..., TOKEN_N].
-        # The model processes this. The hidden state at the last position (index -1) corresponds to the last real token if we assume the model handles padding correctly or if we just take the last position which is a real token in left-padded batches? 
-        # Actually, with left padding, the rightmost tokens are the actual prompt tokens. So index -1 is the last token of the prompt.
+        # Index 0 is the embedding layer. Indices 1..L are transformer layers.
+        # We want ALL layers including index 0.
         
         hidden_states = outputs.hidden_states # Tuple of (num_layers + 1) tensors
         
-        # We want layers 1 to L (excluding embedding layer at index 0)
-        # hidden_states[1:] gives us the hidden states from layer 1 to L
-        # For each sample, we take the hidden state at the last position (index -1)
-        
         batch_hidden = []
-        for h in hidden_states[1:]:
+        for h in hidden_states:
             # h shape: (batch_size, seq_len, hidden_dim)
             # Take last token: h[:, -1, :]
             last_token_h = h[:, -1, :]
             batch_hidden.append(last_token_h)
         
-        # Stack layers: (n_layers, batch_size, hidden_dim) -> transpose to (batch_size, n_layers, hidden_dim)
+        # Stack layers: (n_layers_incl_embed, batch_size, hidden_dim) -> transpose to (batch_size, n_layers_incl_embed, hidden_dim)
         batch_hidden_tensor = torch.stack(batch_hidden, dim=0).permute(1, 0, 2).float().cpu()
         all_hidden_states.append(batch_hidden_tensor)
         
-    # Concatenate batches: (n_samples, n_layers, hidden_dim)
+    # Concatenate batches: (n_samples, n_layers_incl_embed, hidden_dim)
     final_hidden_states = torch.cat(all_hidden_states, dim=0)
     
     del model
@@ -222,58 +212,205 @@ def extract_hidden_states(model_path, eval_df, n_prompts, batch_size):
     return final_hidden_states
 
 
+def build_raw_input_features(df_subset):
+    """
+    Build simple numeric feature vector for each prompt from nums + target.
+    Features: sorted nums[0..2], target, sum(nums), prod(nums), target % 2, sum % 2, max(nums), min(nums)
+    """
+    features = []
+    for _, row in df_subset.iterrows():
+        nums = list(row["nums"])
+        target = int(row["target"])
+        
+        # Sort nums and take first 3 (pad with 0 if less than 3)
+        sorted_nums = sorted(nums)
+        s0 = sorted_nums[0] if len(sorted_nums) > 0 else 0
+        s1 = sorted_nums[1] if len(sorted_nums) > 1 else 0
+        s2 = sorted_nums[2] if len(sorted_nums) > 2 else 0
+        
+        sum_nums = sum(nums)
+        prod_nums = 1
+        for n in nums:
+            prod_nums *= n
+            
+        target_mod_2 = target % 2
+        sum_mod_2 = sum_nums % 2
+        max_num = max(nums) if nums else 0
+        min_num = min(nums) if nums else 0
+        
+        feat_vec = [s0, s1, s2, target, sum_nums, prod_nums, target_mod_2, sum_mod_2, max_num, min_num]
+        features.append(feat_vec)
+        
+    return np.array(features, dtype=np.float64)
+
+
+def get_groups(df_subset):
+    """Generate group identifiers for StratifiedGroupKFold."""
+    groups = []
+    for _, row in df_subset.iterrows():
+        nums = list(row["nums"])
+        target = int(row["target"])
+        sorted_nums_str = str(sorted(nums))
+        group_id = f"{sorted_nums_str}_{target}"
+        groups.append(group_id)
+    return np.array(groups)
+
+
+def run_cv_probing(X, y, groups=None, n_splits=5, seed=42):
+    """
+    Run 5-fold CV with LogisticRegression.
+    If groups are provided and have >= n_splits unique groups, use StratifiedGroupKFold.
+    Otherwise, use StratifiedKFold.
+    
+    Returns: accuracy, balanced_accuracy, auroc (averaged over folds or computed on pooled predictions)
+    """
+    from sklearn.model_selection import cross_val_predict
+    
+    clf = LogisticRegression(max_iter=1000, random_state=seed)
+    
+    # Determine splitter
+    use_group_kfold = False
+    if groups is not None:
+        unique_groups = np.unique(groups)
+        if len(unique_groups) >= n_splits:
+            use_group_kfold = True
+            
+    if use_group_kfold:
+        splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+        # cross_val_predict with groups requires passing groups to fit? 
+        # sklearn's cross_val_predict handles groups via the cv object if it supports it.
+        # StratifiedGroupKFold expects groups in split(). cross_val_predict passes them if provided.
+        y_pred = cross_val_predict(clf, X, y, cv=splitter, groups=groups)
+    else:
+        splitter = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+        y_pred = cross_val_predict(clf, X, y, cv=splitter)
+        
+    # Compute metrics on pooled predictions
+    acc = np.mean(y_pred == y)
+    bal_acc = balanced_accuracy_score(y, y_pred)
+    
+    # For AUROC, we need probabilities. cross_val_predict with method='predict_proba'
+    try:
+        if use_group_kfold:
+            y_prob = cross_val_predict(clf, X, y, cv=splitter, groups=groups, method='predict_proba')[:, 1]
+        else:
+            y_prob = cross_val_predict(clf, X, y, cv=splitter, method='predict_proba')[:, 1]
+        auroc = roc_auc_score(y, y_prob)
+    except Exception as e:
+        # Fallback if AUROC fails (e.g., single class in some folds causing issues, though unlikely with stratified)
+        auroc = 0.5
+        
+    return float(acc), float(bal_acc), float(auroc)
+
+
 def run_probing(sft_hidden, rl_hidden, labels, seed=42):
     """
-    Fit logistic regression probes.
-    sft_hidden: (n_samples, n_layers, hidden_dim)
-    rl_hidden: (n_samples, n_layers, hidden_dim)
+    Fit logistic regression probes per layer using 5-fold CV.
+    sft_hidden: (n_samples, n_layers_incl_embed, hidden_dim)
+    rl_hidden: (n_samples, n_layers_incl_embed, hidden_dim)
     labels: (n_samples,) binary labels (is_solvable)
     
-    Returns list of dicts per layer with sft_acc, transfer_acc, capacity_acc.
+    Returns list of dicts per layer with sft_acc, transfer_acc, capacity_acc, capacity_bal_acc, capacity_auroc.
     """
     n_samples, n_layers, hidden_dim = sft_hidden.shape
     
-    # Flatten for sklearn: (n_samples * n_layers? No, we fit per layer)
-    # We need to split indices first so that train/test sets are consistent across layers and models.
+    # We need to perform CV consistently across layers and models.
+    # However, "transfer" implies fitting on SFT train and evaluating on RL test.
+    # The prompt says: "computing for each layer: sft_acc, transfer_acc, capacity_acc... all using 5-fold CV on rl_hidden and transfer from sft_hidden"
     
-    indices = np.arange(n_samples)
-    train_idx, test_idx = train_test_split(indices, test_size=0.3, random_state=seed, stratify=labels)
+    # Interpretation:
+    # 1. Split data into 5 folds (using StratifiedKFold or similar).
+    # 2. For each fold:
+    #    - Train SFT probe on train split of sft_hidden.
+    #    - Eval SFT probe on test split of sft_hidden -> contributes to sft_acc.
+    #    - Eval frozen SFT probe (trained on sft_train) on test split of rl_hidden -> contributes to transfer_acc.
+    #    - Train RL probe on train split of rl_hidden.
+    #    - Eval RL probe on test split of rl_hidden -> contributes to capacity_acc, bal_acc, auroc.
     
-    sft_train_X = sft_hidden[train_idx] # (n_train, n_layers, hidden_dim)
-    sft_test_X = sft_hidden[test_idx]   # (n_test, n_layers, hidden_dim)
-    rl_test_X = rl_hidden[test_idx]     # (n_test, n_layers, hidden_dim)
-    rl_train_X = rl_hidden[train_idx]   # (n_train, n_layers, hidden_dim)
+    from sklearn.model_selection import StratifiedKFold
     
-    y_train = labels[train_idx]
-    y_test = labels[test_idx]
+    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
     
+    sft_accs = []
+    transfer_accs = []
+    capacity_accs = []
+    capacity_bal_accs = []
+    capacity_auros = []
+    
+    # We will aggregate metrics per layer.
+    # To do this efficiently, we can loop through folds, then layers.
+    
+    # Initialize accumulators for each layer
+    # But since we need to compute AUROC on pooled predictions or average fold AUROCs?
+    # Standard practice is often average of fold metrics or metric on pooled OOF predictions.
+    # Given the prompt asks for "capacity_auroc", and CV usually implies averaging, but AUROC is better computed on pooled OOF probabilities.
+    # Let's collect OOF predictions/probabilities per layer to compute final metrics accurately.
+    
+    # Storage for OOF predictions/probs per layer
+    sft_oof_preds = np.zeros((n_samples, n_layers))
+    transfer_oof_preds = np.zeros((n_samples, n_layers))
+    capacity_oof_preds = np.zeros((n_samples, n_layers))
+    capacity_oof_probs = np.zeros((n_samples, n_layers))
+    
+    for train_idx, test_idx in skf.split(np.zeros(n_samples), labels):
+        y_train = labels[train_idx]
+        y_test = labels[test_idx]
+        
+        sft_train_X = sft_hidden[train_idx] # (n_train, n_layers, hidden_dim)
+        sft_test_X = sft_hidden[test_idx]   # (n_test, n_layers, hidden_dim)
+        rl_train_X = rl_hidden[train_idx]   # (n_train, n_layers, hidden_dim)
+        rl_test_X = rl_hidden[test_idx]     # (n_test, n_layers, hidden_dim)
+        
+        for l in range(n_layers):
+            sft_l_train = sft_train_X[:, l, :].numpy()
+            sft_l_test = sft_test_X[:, l, :].numpy()
+            rl_l_train = rl_train_X[:, l, :].numpy()
+            rl_l_test = rl_test_X[:, l, :].numpy()
+            
+            # 1. SFT Probe: Fit on SFT train, predict on SFT test
+            clf_sft = LogisticRegression(max_iter=1000, random_state=seed)
+            clf_sft.fit(sft_l_train, y_train)
+            sft_pred = clf_sft.predict(sft_l_test)
+            sft_oof_preds[test_idx, l] = sft_pred
+            
+            # 2. Transfer: Evaluate frozen SFT probe (trained on sft_train) on RL test
+            transfer_pred = clf_sft.predict(rl_l_test)
+            transfer_oof_preds[test_idx, l] = transfer_pred
+            
+            # 3. Capacity: Fit on RL train, predict on RL test
+            clf_rl = LogisticRegression(max_iter=1000, random_state=seed)
+            clf_rl.fit(rl_l_train, y_train)
+            cap_pred = clf_rl.predict(rl_l_test)
+            cap_prob = clf_rl.predict_proba(rl_l_test)[:, 1]
+            
+            capacity_oof_preds[test_idx, l] = cap_pred
+            capacity_oof_probs[test_idx, l] = cap_prob
+            
+    # Compute final metrics per layer from OOF predictions
     per_layer_results = []
     
     for l in range(n_layers):
-        # Extract features for this layer
-        sft_l_train = sft_train_X[:, l, :].numpy()
-        sft_l_test = sft_test_X[:, l, :].numpy()
-        rl_l_test = rl_test_X[:, l, :].numpy()
-        rl_l_train = rl_train_X[:, l, :].numpy()
+        sft_acc = np.mean(sft_oof_preds[:, l] == labels)
+        transfer_acc = np.mean(transfer_oof_preds[:, l] == labels)
         
-        # 1. Fit on SFT train, eval on SFT test (sft_acc)
-        clf_sft = LogisticRegression(max_iter=1000, random_state=seed)
-        clf_sft.fit(sft_l_train, y_train)
-        sft_acc = clf_sft.score(sft_l_test, y_test)
+        cap_pred = capacity_oof_preds[:, l]
+        cap_prob = capacity_oof_probs[:, l]
         
-        # 2. Evaluate frozen SFT probe on RL test (transfer_acc)
-        transfer_acc = clf_sft.score(rl_l_test, y_test)
+        capacity_acc = np.mean(cap_pred == labels)
+        capacity_bal_acc = balanced_accuracy_score(labels, cap_pred)
         
-        # 3. Fit on RL train, eval on RL test (capacity_acc)
-        clf_rl = LogisticRegression(max_iter=1000, random_state=seed)
-        clf_rl.fit(rl_l_train, y_train)
-        capacity_acc = clf_rl.score(rl_l_test, y_test)
-        
+        try:
+            capacity_auroc = roc_auc_score(labels, cap_prob)
+        except Exception:
+            capacity_auroc = 0.5
+            
         per_layer_results.append({
-            "layer": l + 1, # 1-indexed layer number
+            "layer": l, # 0-indexed layer number (0 is embedding, 1..24 are transformer layers)
             "sft_acc": float(sft_acc),
             "transfer_acc": float(transfer_acc),
-            "capacity_acc": float(capacity_acc)
+            "capacity_acc": float(capacity_acc),
+            "capacity_bal_acc": float(capacity_bal_acc),
+            "capacity_auroc": float(capacity_auroc)
         })
     
     return per_layer_results
@@ -308,20 +445,34 @@ def main():
     # Step 2: Probing
     print("Step 2: Extracting hidden states and running probes...")
     
-    # Extract hidden states for SFT and RL models
+    df_subset = eval_df.head(args.n_prompts).copy()
+    labels = df_subset["is_solvable"].astype(int).values
+    
+    # --- Raw Input Baseline ---
+    print("Computing raw input baseline...")
+    raw_features = build_raw_input_features(df_subset)
+    groups = get_groups(df_subset)
+    
+    raw_acc, raw_bal_acc, raw_auroc = run_cv_probing(raw_features, labels, groups=groups, seed=42)
+    
+    raw_input_results = {
+        "raw_input_acc": raw_acc,
+        "raw_input_bal_acc": raw_bal_acc,
+        "raw_input_auroc": raw_auroc
+    }
+    
+    # --- Hidden State Probing ---
+    # Extract hidden states for SFT and RL models (now includes Layer 0)
     sft_hidden = extract_hidden_states(args.sft_path, eval_df, args.n_prompts, args.batch_size)
     rl_hidden = extract_hidden_states(args.rl_path, eval_df, args.n_prompts, args.batch_size)
     
-    # Prepare labels
-    df_subset = eval_df.head(args.n_prompts)
-    labels = df_subset["is_solvable"].astype(int).values
-    
-    # Run probing
+    # Run probing (includes Layer 0 and Layers 1..24)
     per_layer_results = run_probing(sft_hidden, rl_hidden, labels, seed=42)
     
     # Compile final results
     final_results = {
         "behavioral": behavioral_results,
+        "raw_input_baseline": raw_input_results,
         "per_layer": per_layer_results
     }
     

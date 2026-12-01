@@ -1,9 +1,6 @@
-"""Compute exact token-level policy KL(ft || ref) on sampled completions."""
-from __future__ import annotations
-
+"""Policy KL divergence computation between fine-tuned and reference models."""
 import torch
 import torch.nn.functional as F
-
 
 @torch.no_grad()
 def compute_policy_kl(
@@ -25,7 +22,12 @@ def compute_policy_kl(
     pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     eos_id = tokenizer.eos_token_id
     nn_ids = tokenizer.encode("\n\n", add_special_tokens=False)
-    gen_eos = [eos_id, nn_ids[-1]] if (eos_id is not None and nn_ids and nn_ids[-1] != eos_id) else eos_id
+    stop_ids = set()
+    if eos_id is not None:
+        stop_ids.add(eos_id)
+    if nn_ids:
+        stop_ids.add(nn_ids[-1])
+    stop_ids = sorted(stop_ids)
 
     total_kl = 0.0
     total_tokens = 0
@@ -41,21 +43,23 @@ def compute_policy_kl(
             do_sample=True,
             temperature=1.0,
             top_p=1.0,
-            eos_token_id=gen_eos,
+            eos_token_id=list(stop_ids) if stop_ids else eos_id,
             pad_token_id=pad_id,
         )
         if gen_ids.shape[1] <= prompt_len:
             continue
 
         attn_mask = (gen_ids != pad_id).long()
-        # Keep first EOS token per sequence in completion
+        # Keep first stop token per sequence in completion
         comp_ids = gen_ids[:, prompt_len:]
-        if eos_id is not None:
-            is_eos = comp_ids == eos_id
-            has_eos = is_eos.any(dim=1)
-            first_eos = torch.where(has_eos, is_eos.float().argmax(dim=1), comp_ids.shape[1] - 1)
+        if stop_ids:
+            is_stop = torch.zeros_like(comp_ids, dtype=torch.bool)
+            for sid in stop_ids:
+                is_stop = is_stop | (comp_ids == sid)
+            has_stop = is_stop.any(dim=1)
+            first_stop = torch.where(has_stop, is_stop.float().argmax(dim=1), comp_ids.shape[1] - 1)
             pos = torch.arange(comp_ids.shape[1], device=device).unsqueeze(0)
-            comp_mask = pos <= first_eos.unsqueeze(1)
+            comp_mask = pos <= first_stop.unsqueeze(1)
         else:
             comp_mask = attn_mask[:, prompt_len:].bool()
 

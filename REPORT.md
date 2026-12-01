@@ -1,5 +1,7 @@
 # Recombinant QTL Mapping of Reinforcement Learning Fine-Tuning, Linkage Drag, and Shallow Values in Language Models
 
+> **Correction notice.** After external review, several numbers and claims in this report were revised (in-sample R² replaced by cross-validated R², KL mask fix, probe baselines, reciprocal transplantation). See [`docs/REVIEW_RESPONSE.md`](docs/REVIEW_RESPONSE.md), which supersedes conflicting statements below, in particular the linkage-drag verdict, the H2 verdict, and the "honesty is preserved internally" claim.
+
 ## 1. Executive Summary & Hypothesis Verdicts Table
 
 This study applies quantitative trait locus (QTL) mapping techniques to the weight space of Large Language Models (LLMs) undergoing Reinforcement Learning from Human Feedback (RLHF). By treating individual transformer layers and attention heads as genetic loci, we map the genomic architecture of RL fine-tuning. We investigate whether RL induces "linkage drag" (unintended behavioral changes coupled with reward optimization) and whether "shallow values" (honesty constraints) are erased or merely suppressed in deep layers.

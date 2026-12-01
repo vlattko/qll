@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import RidgeCV
+from sklearn.model_selection import KFold
 
 from mosaic.build import list_loci
 
@@ -56,25 +57,42 @@ def single_locus_lods(X: np.ndarray, y: np.ndarray, fb: np.ndarray) -> np.ndarra
 def permutation_threshold(
     X: np.ndarray, y: np.ndarray, fb: np.ndarray, n_perm: int = 1000, seed: int = 42
 ) -> float:
-    """Churchill & Doerge (1994) 95th percentile genome-wide max LOD threshold."""
+    """Freedman-Lane conditional permutation threshold."""
     rng = np.random.default_rng(seed)
     n = len(y)
     X0 = np.column_stack([np.ones(n), fb])
+    
+    # Fit null model y ~ X0
+    b0, *_ = np.linalg.lstsq(X0, y, rcond=None)
+    y_hat0 = X0 @ b0
+    e0 = y - y_hat0
+    
+    # QR decomposition of X0 for orthogonalization
     Q, _ = np.linalg.qr(X0)
+    
+    # Precompute orthogonalized X against X0
     X_perp = X - Q @ (Q.T @ X)
     x_norm2 = np.sum(X_perp * X_perp, axis=0)
     valid = x_norm2 > 1e-12
+    
     max_lods = np.zeros(n_perm, dtype=np.float64)
 
     for p in range(n_perm):
-        yp = rng.permutation(y)
-        y_perp = yp - Q @ (Q.T @ yp)
-        rss0 = float(np.dot(y_perp, y_perp))
+        # Permute residuals
+        e_perm = rng.permutation(e0)
+        y_star = y_hat0 + e_perm
+        
+        # Orthogonalize y_star against Q (X0)
+        y_star_perp = y_star - Q @ (Q.T @ y_star)
+        
+        rss0 = float(np.dot(y_star_perp, y_star_perp))
         if rss0 <= 1e-18:
             continue
-        xy = X_perp.T @ y_perp
+            
+        xy = X_perp.T @ y_star_perp
         rss1 = np.full(X.shape[1], rss0, dtype=np.float64)
         rss1[valid] = np.maximum(rss0 - (xy[valid] ** 2) / x_norm2[valid], 1e-18)
+        
         lods = (n / 2.0) * np.log10(np.maximum(rss0 / rss1, 1.0))
         max_lods[p] = float(np.max(lods))
 
@@ -234,9 +252,43 @@ def main() -> None:
                 lods = single_locus_lods(X, y, fb)
                 thresh = permutation_threshold(X, y, fb, n_perm=args.n_perm, seed=args.seed + int(seed_val))
 
-                ridge = RidgeCV(alphas=np.logspace(-2, 4, 25)).fit(X, y)
-                r2_add = float(ridge.score(X, y))
-                effects = ridge.coef_
+                # 5-fold CV R2 for Ridge
+                kf = KFold(n_splits=5, shuffle=True, random_state=args.seed)
+                cv_scores = []
+                for train_idx, test_idx in kf.split(X):
+                    X_train, X_test = X[train_idx], X[test_idx]
+                    y_train, y_test = y[train_idx], y[test_idx]
+                    
+                    # Fit RidgeCV on training fold
+                    ridge_cv = RidgeCV(alphas=np.logspace(-2, 4, 25)).fit(X_train, y_train)
+                    score = ridge_cv.score(X_test, y_test)
+                    cv_scores.append(score)
+                
+                r2_add = float(np.mean(cv_scores)) if cv_scores else 0.0
+
+                # Full fit for effects and SE/sign info
+                ridge_full = RidgeCV(alphas=np.logspace(-2, 4, 25)).fit(X, y)
+                effects = ridge_full.coef_
+                
+                # Compute OLS/Ridge SE or sign: Using standard errors from OLS on full data as proxy for significance direction/magnitude context
+                # Note: Ridge doesn't have simple closed-form SEs like OLS. We compute OLS coefficients and their SEs to provide 'effect' context if needed, 
+                # but the prompt asks to keep ridge.coef_ as 'effect'. It also asks to "compute OLS/Ridge SE or sign".
+                # Let's compute OLS SEs for reference/significance of individual effects in a simple linear model context.
+                n = len(y)
+                p = X.shape[1]
+                if n > p + 1:
+                    X_ols = np.column_stack([np.ones(n), X])
+                    b_ols, *_ = np.linalg.lstsq(X_ols, y, rcond=None)
+                    resid = y - X_ols @ b_ols
+                    rss_ols = float(np.dot(resid, resid))
+                    sigma2 = rss_ols / (n - p - 1) if n > p + 1 else 0.0
+                    try:
+                        cov_mat = sigma2 * np.linalg.inv(X_ols.T @ X_ols)
+                        se_ols = np.sqrt(np.diag(cov_mat))[1:] # Exclude intercept
+                    except np.linalg.LinAlgError:
+                        se_ols = np.zeros(p)
+                else:
+                    se_ols = np.zeros(p)
 
                 ds_res = depth_share_test(effects, layers, args.num_layers, n_perm=args.n_perm, seed=args.seed)
                 top_k = X.shape[1] if X.shape[1] <= 30 else min(20, X.shape[1])
@@ -277,6 +329,7 @@ def main() -> None:
                             "layer": layers[loc_idx],
                             "lod": float(lods[loc_idx]),
                             "effect": float(effects[loc_idx]),
+                            "se": float(se_ols[loc_idx]),
                             "threshold": thresh,
                             "significant": sig,
                         }

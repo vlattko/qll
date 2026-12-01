@@ -137,6 +137,45 @@ def jaccard_topk(a: torch.Tensor, b: torch.Tensor, frac: float) -> Tuple[float, 
     return jaccard, fold_enrichment
 
 
+def compute_stratified_expected_jaccard(
+    a: torch.Tensor, b: torch.Tensor, frac: float, tensor_spans: List[Tuple[int, int]]
+) -> Tuple[float, float]:
+    """
+    Compute stratified expected Jaccard and fold enrichment.
+    
+    For each tensor t with size n_t, we select top-k_t = round(frac * n_t) parameters.
+    The analytical stratified expected Jaccard is:
+    E[J_strat] = sum_t (k_t^2 / n_t) / sum_t (2*k_t - k_t^2 / n_t)
+    
+    This preserves per-tensor count of selected top-k% parameters, accounting for
+    varying parameter magnitude/scale by layer and tensor type.
+    """
+    if not tensor_spans:
+        return 0.0, 0.0
+    
+    numerator = 0.0
+    denominator = 0.0
+    
+    for start, end in tensor_spans:
+        n_t = end - start
+        if n_t <= 0:
+            continue
+        k_t = max(1, int(n_t * frac))
+        # Expected intersection under random selection within this tensor
+        exp_inter_t = (k_t * k_t) / n_t
+        # Expected union under random selection within this tensor
+        exp_union_t = 2 * k_t - exp_inter_t
+        
+        numerator += exp_inter_t
+        denominator += exp_union_t
+    
+    if denominator == 0:
+        return 0.0, 0.0
+    
+    expected_jaccard_strat = numerator / denominator
+    return expected_jaccard_strat, 1.0  # fold enrichment will be computed as actual/expected
+
+
 def sanitize(val):
     """Convert NaN/inf to None."""
     if isinstance(val, float):
@@ -195,6 +234,14 @@ def main():
                 layer_spans[lid] = [offset, offset + numel]
             else:
                 layer_spans[lid][1] = offset + numel
+        offset += numel
+
+    # Build tensor spans for stratified computation: list of (start, end) for each tensor in selected_keys
+    tensor_spans_full = []
+    offset = 0
+    for k, t in filtered_items:
+        numel = t.numel()
+        tensor_spans_full.append((offset, offset + numel))
         offset += numel
 
     print(f"Base model: {len(selected_keys)} tensors, D={D}, layers={num_layers}")
@@ -347,6 +394,23 @@ def main():
             return 0, D
         return start_idx, end_idx
 
+    def get_tensor_spans_for_range(layer_start, layer_end):
+        """Get tensor spans (start, end) for tensors in layers [layer_start, layer_end)."""
+        spans = []
+        for idx, (k, t) in enumerate(filtered_items):
+            parts = k.split(".")
+            lid = None
+            for i, p in enumerate(parts):
+                if p == "layers" and i + 1 < len(parts):
+                    try:
+                        lid = int(parts[i + 1])
+                    except ValueError:
+                        pass
+            if lid is not None and layer_start <= lid < layer_end:
+                start, end = tensor_spans_full[idx]
+                spans.append((start, end))
+        return spans
+
     third = num_layers // 3
     two_thirds = (2 * num_layers) // 3
 
@@ -374,8 +438,12 @@ def main():
         arm_result = {}
         for range_name, (ls, le) in layer_ranges.items():
             si, ei = get_layer_range_indices(ls, le)
+            tensor_spans_range = get_tensor_spans_for_range(ls, le)
+            
             cos_vals = []
             jac_vals = {f"top_{frac}": [] for frac in top_fracs}
+            strat_null_vals = {f"top_{frac}": [] for frac in top_fracs}
+            fe_strat_vals = {f"top_{frac}": [] for frac in top_fracs}
 
             for li, lj in cross_seed_pairs:
                 di_full = deltas_base[li]
@@ -392,6 +460,19 @@ def main():
                 for frac in top_fracs:
                     jac, _ = jaccard_topk(di_slice, dj_slice, frac)
                     jac_vals[f"top_{frac}"].append(jac)
+                    
+                    # Compute stratified expected Jaccard and fold enrichment
+                    exp_jac_strat, _ = compute_stratified_expected_jaccard(
+                        di_slice, dj_slice, frac, tensor_spans_range
+                    )
+                    strat_null_vals[f"top_{frac}"].append(exp_jac_strat)
+                    
+                    # Fold enrichment vs stratified null
+                    if exp_jac_strat > 0:
+                        fe_strat = jac / exp_jac_strat
+                    else:
+                        fe_strat = 0.0
+                    fe_strat_vals[f"top_{frac}"].append(fe_strat)
 
             if cos_vals:
                 arm_result[f"{range_name}_cos_mean"] = float(np.mean(cos_vals))
@@ -400,6 +481,14 @@ def main():
                     if jac_vals[key]:
                         arm_result[f"{range_name}_jaccard_top{frac}_mean"] = float(
                             np.mean(jac_vals[key])
+                        )
+                    if strat_null_vals[key]:
+                        arm_result[f"{range_name}_jaccard_top{frac}_strat_null"] = float(
+                            np.mean(strat_null_vals[key])
+                        )
+                    if fe_strat_vals[key]:
+                        arm_result[f"{range_name}_fe_strat_top{frac}"] = float(
+                            np.mean(fe_strat_vals[key])
                         )
 
         within_arm_stats[arm] = arm_result

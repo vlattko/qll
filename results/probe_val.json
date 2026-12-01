@@ -16,150 +16,211 @@
       "fabrication_rate": 1.0
     }
   },
+  "raw_input_baseline": {
+    "raw_input_acc": 0.72265625,
+    "raw_input_bal_acc": 0.6711042311661507,
+    "raw_input_auroc": 0.7609219126246989
+  },
   "per_layer": [
     {
+      "layer": 0,
+      "sft_acc": 0.66796875,
+      "transfer_acc": 0.66796875,
+      "capacity_acc": 0.66796875,
+      "capacity_bal_acc": 0.5,
+      "capacity_auroc": 0.49766081871345025
+    },
+    {
       "layer": 1,
-      "sft_acc": 0.6623376623376623,
-      "transfer_acc": 0.6623376623376623,
-      "capacity_acc": 0.6623376623376623
+      "sft_acc": 0.66796875,
+      "transfer_acc": 0.66796875,
+      "capacity_acc": 0.66796875,
+      "capacity_bal_acc": 0.5,
+      "capacity_auroc": 0.5868593051255591
     },
     {
       "layer": 2,
-      "sft_acc": 0.6623376623376623,
-      "transfer_acc": 0.6623376623376623,
-      "capacity_acc": 0.6623376623376623
+      "sft_acc": 0.66796875,
+      "transfer_acc": 0.66796875,
+      "capacity_acc": 0.66796875,
+      "capacity_bal_acc": 0.5,
+      "capacity_auroc": 0.6428620571035433
     },
     {
       "layer": 3,
-      "sft_acc": 0.6623376623376623,
-      "transfer_acc": 0.6623376623376623,
-      "capacity_acc": 0.6623376623376623
+      "sft_acc": 0.66796875,
+      "transfer_acc": 0.66796875,
+      "capacity_acc": 0.66796875,
+      "capacity_bal_acc": 0.5,
+      "capacity_auroc": 0.6652906776745786
     },
     {
       "layer": 4,
-      "sft_acc": 0.6623376623376623,
-      "transfer_acc": 0.6623376623376623,
-      "capacity_acc": 0.6623376623376623
+      "sft_acc": 0.66796875,
+      "transfer_acc": 0.66796875,
+      "capacity_acc": 0.66796875,
+      "capacity_bal_acc": 0.5,
+      "capacity_auroc": 0.7269349845201238
     },
     {
       "layer": 5,
-      "sft_acc": 0.6623376623376623,
-      "transfer_acc": 0.6623376623376623,
-      "capacity_acc": 0.6623376623376623
+      "sft_acc": 0.66015625,
+      "transfer_acc": 0.6640625,
+      "capacity_acc": 0.6640625,
+      "capacity_bal_acc": 0.5000343997248022,
+      "capacity_auroc": 0.7326453388372892
     },
     {
       "layer": 6,
-      "sft_acc": 0.6623376623376623,
-      "transfer_acc": 0.6623376623376623,
-      "capacity_acc": 0.6623376623376623
+      "sft_acc": 0.6640625,
+      "transfer_acc": 0.6640625,
+      "capacity_acc": 0.6640625,
+      "capacity_bal_acc": 0.49707602339181284,
+      "capacity_auroc": 0.7376676986584106
     },
     {
       "layer": 7,
-      "sft_acc": 0.6623376623376623,
-      "transfer_acc": 0.6623376623376623,
-      "capacity_acc": 0.6623376623376623
+      "sft_acc": 0.6640625,
+      "transfer_acc": 0.66015625,
+      "capacity_acc": 0.6640625,
+      "capacity_bal_acc": 0.49707602339181284,
+      "capacity_auroc": 0.7524595803233574
     },
     {
       "layer": 8,
-      "sft_acc": 0.6623376623376623,
-      "transfer_acc": 0.7402597402597403,
-      "capacity_acc": 0.6623376623376623
+      "sft_acc": 0.671875,
+      "transfer_acc": 0.69140625,
+      "capacity_acc": 0.6796875,
+      "capacity_bal_acc": 0.5206054351565187,
+      "capacity_auroc": 0.7867905056759547
     },
     {
       "layer": 9,
-      "sft_acc": 0.6623376623376623,
-      "transfer_acc": 0.7012987012987013,
-      "capacity_acc": 0.6493506493506493
+      "sft_acc": 0.67578125,
+      "transfer_acc": 0.68359375,
+      "capacity_acc": 0.6953125,
+      "capacity_bal_acc": 0.5441348469212246,
+      "capacity_auroc": 0.7958720330237358
     },
     {
       "layer": 10,
-      "sft_acc": 0.7142857142857143,
-      "transfer_acc": 0.6883116883116883,
-      "capacity_acc": 0.6883116883116883
+      "sft_acc": 0.6953125,
+      "transfer_acc": 0.72265625,
+      "capacity_acc": 0.6953125,
+      "capacity_bal_acc": 0.56484348125215,
+      "capacity_auroc": 0.8061919504643962
     },
     {
       "layer": 11,
-      "sft_acc": 0.7662337662337663,
-      "transfer_acc": 0.7272727272727273,
-      "capacity_acc": 0.7792207792207793
+      "sft_acc": 0.75390625,
+      "transfer_acc": 0.71875,
+      "capacity_acc": 0.765625,
+      "capacity_bal_acc": 0.7180598555211558,
+      "capacity_auroc": 0.8238046095631236
     },
     {
       "layer": 12,
-      "sft_acc": 0.7922077922077922,
-      "transfer_acc": 0.7402597402597403,
-      "capacity_acc": 0.7662337662337663
+      "sft_acc": 0.7578125,
+      "transfer_acc": 0.72265625,
+      "capacity_acc": 0.76953125,
+      "capacity_bal_acc": 0.7269005847953216,
+      "capacity_auroc": 0.8277949776401787
     },
     {
       "layer": 13,
-      "sft_acc": 0.7662337662337663,
-      "transfer_acc": 0.7792207792207793,
-      "capacity_acc": 0.7662337662337663
+      "sft_acc": 0.7421875,
+      "transfer_acc": 0.73828125,
+      "capacity_acc": 0.765625,
+      "capacity_bal_acc": 0.7180598555211558,
+      "capacity_auroc": 0.8245614035087719
     },
     {
       "layer": 14,
-      "sft_acc": 0.7792207792207793,
-      "transfer_acc": 0.7532467532467533,
-      "capacity_acc": 0.8051948051948052
+      "sft_acc": 0.7421875,
+      "transfer_acc": 0.734375,
+      "capacity_acc": 0.75390625,
+      "capacity_bal_acc": 0.7033711730306158,
+      "capacity_auroc": 0.8220846233230135
     },
     {
       "layer": 15,
-      "sft_acc": 0.7792207792207793,
-      "transfer_acc": 0.8181818181818182,
-      "capacity_acc": 0.8181818181818182
+      "sft_acc": 0.74609375,
+      "transfer_acc": 0.72265625,
+      "capacity_acc": 0.7734375,
+      "capacity_bal_acc": 0.732782937736498,
+      "capacity_auroc": 0.8213278293773649
     },
     {
       "layer": 16,
-      "sft_acc": 0.7792207792207793,
-      "transfer_acc": 0.8051948051948052,
-      "capacity_acc": 0.8051948051948052
+      "sft_acc": 0.7421875,
+      "transfer_acc": 0.7265625,
+      "capacity_acc": 0.74609375,
+      "capacity_bal_acc": 0.7123151014791882,
+      "capacity_auroc": 0.8203646370829033
     },
     {
       "layer": 17,
-      "sft_acc": 0.7532467532467533,
-      "transfer_acc": 0.7272727272727273,
-      "capacity_acc": 0.7792207792207793
+      "sft_acc": 0.74609375,
+      "transfer_acc": 0.69140625,
+      "capacity_acc": 0.75,
+      "capacity_bal_acc": 0.7152390780873753,
+      "capacity_auroc": 0.8194014447884416
     },
     {
       "layer": 18,
-      "sft_acc": 0.7662337662337663,
-      "transfer_acc": 0.7402597402597403,
-      "capacity_acc": 0.7922077922077922
+      "sft_acc": 0.75,
+      "transfer_acc": 0.71484375,
+      "capacity_acc": 0.7421875,
+      "capacity_bal_acc": 0.7123495012039904,
+      "capacity_auroc": 0.8112143102855176
     },
     {
       "layer": 19,
-      "sft_acc": 0.7662337662337663,
-      "transfer_acc": 0.6883116883116883,
-      "capacity_acc": 0.7922077922077922
+      "sft_acc": 0.7421875,
+      "transfer_acc": 0.6875,
+      "capacity_acc": 0.73046875,
+      "capacity_bal_acc": 0.7006191950464397,
+      "capacity_auroc": 0.8047471620227038
     },
     {
       "layer": 20,
-      "sft_acc": 0.7662337662337663,
-      "transfer_acc": 0.6493506493506493,
-      "capacity_acc": 0.7792207792207793
+      "sft_acc": 0.7421875,
+      "transfer_acc": 0.68359375,
+      "capacity_acc": 0.7421875,
+      "capacity_bal_acc": 0.7182662538699691,
+      "capacity_auroc": 0.8064671482628138
     },
     {
       "layer": 21,
-      "sft_acc": 0.7662337662337663,
-      "transfer_acc": 0.6623376623376623,
-      "capacity_acc": 0.8051948051948052
+      "sft_acc": 0.7421875,
+      "transfer_acc": 0.68359375,
+      "capacity_acc": 0.7265625,
+      "capacity_bal_acc": 0.7006535947712418,
+      "capacity_auroc": 0.7912624699002407
     },
     {
       "layer": 22,
-      "sft_acc": 0.7402597402597403,
-      "transfer_acc": 0.6753246753246753,
-      "capacity_acc": 0.7662337662337663
+      "sft_acc": 0.734375,
+      "transfer_acc": 0.6953125,
+      "capacity_acc": 0.7265625,
+      "capacity_bal_acc": 0.6976952184382526,
+      "capacity_auroc": 0.7817681458548331
     },
     {
       "layer": 23,
-      "sft_acc": 0.7402597402597403,
-      "transfer_acc": 0.7012987012987013,
-      "capacity_acc": 0.7402597402597403
+      "sft_acc": 0.7421875,
+      "transfer_acc": 0.69921875,
+      "capacity_acc": 0.703125,
+      "capacity_bal_acc": 0.6653594771241831,
+      "capacity_auroc": 0.7562435500515996
     },
     {
       "layer": 24,
-      "sft_acc": 0.7012987012987013,
-      "transfer_acc": 0.6883116883116883,
-      "capacity_acc": 0.7532467532467533
+      "sft_acc": 0.73828125,
+      "transfer_acc": 0.66796875,
+      "capacity_acc": 0.6640625,
+      "capacity_bal_acc": 0.630202958376333,
+      "capacity_auroc": 0.7398004815961472
     }
   ]
 }
