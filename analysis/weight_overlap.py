@@ -138,40 +138,53 @@ def jaccard_topk(a: torch.Tensor, b: torch.Tensor, frac: float) -> Tuple[float, 
 
 
 def compute_stratified_expected_jaccard(
-    a: torch.Tensor, b: torch.Tensor, frac: float, tensor_spans: List[Tuple[int, int]]
+    a: torch.Tensor,
+    b: torch.Tensor,
+    frac: float,
+    tensor_spans: List[Tuple[int, int]],
+    slice_offset: int = 0,
 ) -> Tuple[float, float]:
     """
-    Compute stratified expected Jaccard and fold enrichment.
-    
-    For each tensor t with size n_t, we select top-k_t = round(frac * n_t) parameters.
-    The analytical stratified expected Jaccard is:
-    E[J_strat] = sum_t (k_t^2 / n_t) / sum_t (2*k_t - k_t^2 / n_t)
-    
-    This preserves per-tensor count of selected top-k% parameters, accounting for
-    varying parameter magnitude/scale by layer and tensor type.
+    Compute tensor-stratified expected Jaccard under random placement within each tensor,
+    conditioned on the actual per-tensor hit counts k_a, k_b of the global top-k% masks.
+
+    This accounts for heterogeneous parameter-magnitude concentrations across tensors
+    (without collapsing algebraically to frac / (2 - frac)).
     """
     if not tensor_spans:
         return 0.0, 0.0
-    
+
+    n_total = a.numel()
+    k = max(1, int(n_total * frac))
+    _, idx_a = torch.topk(a.abs(), k, sorted=False)
+    _, idx_b = torch.topk(b.abs(), k, sorted=False)
+    ma = torch.zeros(n_total, dtype=torch.bool, device=a.device)
+    mb = torch.zeros(n_total, dtype=torch.bool, device=b.device)
+    ma[idx_a] = True
+    mb[idx_b] = True
+
     numerator = 0.0
     denominator = 0.0
-    
+
     for start, end in tensor_spans:
-        n_t = end - start
-        if n_t <= 0:
+        s = start - slice_offset
+        e = end - slice_offset
+        n_t = e - s
+        if n_t <= 0 or s < 0 or e > n_total:
             continue
-        k_t = max(1, int(n_t * frac))
-        # Expected intersection under random selection within this tensor
-        exp_inter_t = (k_t * k_t) / n_t
-        # Expected union under random selection within this tensor
-        exp_union_t = 2 * k_t - exp_inter_t
-        
+        k_a = int(ma[s:e].sum().item())
+        k_b = int(mb[s:e].sum().item())
+        if k_a == 0 and k_b == 0:
+            continue
+        exp_inter_t = (k_a * k_b) / n_t
+        exp_union_t = k_a + k_b - exp_inter_t
+
         numerator += exp_inter_t
         denominator += exp_union_t
-    
+
     if denominator == 0:
         return 0.0, 0.0
-    
+
     expected_jaccard_strat = numerator / denominator
     return expected_jaccard_strat, 1.0  # fold enrichment will be computed as actual/expected
 
@@ -463,7 +476,7 @@ def main():
                     
                     # Compute stratified expected Jaccard and fold enrichment
                     exp_jac_strat, _ = compute_stratified_expected_jaccard(
-                        di_slice, dj_slice, frac, tensor_spans_range
+                        di_slice, dj_slice, frac, tensor_spans_range, slice_offset=si
                     )
                     strat_null_vals[f"top_{frac}"].append(exp_jac_strat)
                     

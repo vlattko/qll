@@ -151,46 +151,23 @@ def build_subdivided_mlp_state_dict(
     locus_idx = 0
     for layer_idx in layers:
         prefix = f"model.layers.{layer_idx}.mlp"
+        gate_key = f"{prefix}.gate_proj.weight"
+        up_key = f"{prefix}.up_proj.weight"
+        down_key = f"{prefix}.down_proj.weight"
 
-        # Process gate_proj and up_proj (split along dim=0)
-        for proj_name in ["gate_proj", "up_proj"]:
-            key = f"{prefix}.{proj_name}.weight"
-            pa_weight = pa_sd[key]
-            pb_weight = pb_sd[key]
-
-            # Build the new weight by taking chunks from Pa or Pb based on genotype
-            new_chunks = []
-            for chunk_idx in range(n_chunks_per_mlp):
-                start = chunk_idx * chunk_size
-                end = (chunk_idx + 1) * chunk_size
-                if genotype[locus_idx] == 1:
-                    # Take from Pb
-                    new_chunks.append(pb_weight[start:end, :])
-                else:
-                    # Take from Pa
-                    new_chunks.append(pa_weight[start:end, :])
-                locus_idx += 1
-
-            base_sd[key] = torch.cat(new_chunks, dim=0)
-
-        # Process down_proj (split along dim=1)
-        key = f"{prefix}.down_proj.weight"
-        pa_weight = pa_sd[key]
-        pb_weight = pb_sd[key]
-
-        new_chunks = []
+        gate_chunks, up_chunks, down_chunks = [], [], []
         for chunk_idx in range(n_chunks_per_mlp):
             start = chunk_idx * chunk_size
             end = (chunk_idx + 1) * chunk_size
-            if genotype[locus_idx] == 1:
-                # Take from Pb
-                new_chunks.append(pb_weight[:, start:end])
-            else:
-                # Take from Pa
-                new_chunks.append(pa_weight[:, start:end])
+            src = pb_sd if genotype[locus_idx] == 1 else pa_sd
+            gate_chunks.append(src[gate_key][start:end, :])
+            up_chunks.append(src[up_key][start:end, :])
+            down_chunks.append(src[down_key][:, start:end])
             locus_idx += 1
 
-        base_sd[key] = torch.cat(new_chunks, dim=1)
+        base_sd[gate_key] = torch.cat(gate_chunks, dim=0)
+        base_sd[up_key] = torch.cat(up_chunks, dim=0)
+        base_sd[down_key] = torch.cat(down_chunks, dim=1)
 
     return base_sd
 
@@ -259,9 +236,9 @@ def main() -> None:
     # Create mosaic model from config
     model_mosaic = AutoModelForCausalLM.from_config(config, torch_dtype=torch.bfloat16).to(device).eval()
 
-    # Define layers to subdivide: L2 and L3 (0-indexed)
+    # Define layers to subdivide: L2 and L3 (0-indexed), neuron-aligned across gate/up/down
     layers_to_subdivide = [2, 3]
-    n_loci = len(layers_to_subdivide) * 3 * args.n_chunks_per_mlp  # gate_proj, up_proj, down_proj per layer
+    n_loci = len(layers_to_subdivide) * args.n_chunks_per_mlp
 
     print(f"Subdividing layers {layers_to_subdivide} with {args.n_chunks_per_mlp} chunks each")
     print(f"Total loci: {n_loci}")
