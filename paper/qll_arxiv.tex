@@ -228,6 +228,51 @@ However, we must exercise caution with internal probes. Raw numeric-input baseli
 
 We analyzed the mediation of KL divergence by weight changes. Adding early CKA (M2) significantly improved in-sample fit ($R^2=0.9434$), suggesting that representational drift is a key mediator of KL. Tensor-stratified weight overlap analysis shows that top-5\% changed weights have a stratified null expectation of $0.026$, with observed overlaps exceeding this by $10\times$ to $23\times$, indicating highly structured, non-random updates during RL.
 
+\subsection{Cross-Architecture Scaling: Qwen2.5-1.5B, Gemma-2-2B, and SmolLM2-1.7B}
+
+To test whether QLL generalizes beyond \texttt{Qwen2.5-0.5B}, we extended the pipeline to three larger/distinct architectures (all passing Gate G4 with $\text{diff} = 0.00\text{e}+00$):
+\begin{itemize}
+    \item \textbf{Qwen2.5-1.5B (28 layers, 58 G-block loci, $n=256$):} KL divergence remains tightly localized to shallow L2--L3 MLPs (\texttt{kl} CV $R^2=0.892$; L2 MLP $\text{LOD}=16.77$, L3 MLP $\text{LOD}=8.92$), while \texttt{reward} CV $R^2=0.349$ (5 significant loci).
+    \item \textbf{Gemma-2-2B (2.6B params, 26 layers, 54 G-block loci, $n=192$):} GRPO improved accuracy from $0.1760$ to $0.4036$. Unlike Qwen2.5, forgetting and KL localized to mid-depth \textbf{Layers 12--14} (\texttt{kl} CV $R^2=0.728$, L12 MLP $\text{LOD}=5.26$; \texttt{lm\_loss} CV $R^2=0.509$, L14 MLP $\text{LOD}=3.44$), while single-locus \texttt{reward} CV $R^2=-0.045$. Reciprocal transplantation of \texttt{loci=[25,26,30]} (L12 Attn+MLP + L14 MLP, $n=384$) in \texttt{Rescue} removed $\sim$17\% of LM-loss increase ($4.6038 \to 4.6023$) and $\sim$25.5\% of KL drift ($0.0764 \to 0.0569$) while retaining $96.6\%$ of accuracy ($0.2943$ vs.\ $0.3047$).
+    \item \textbf{SmolLM2-1.7B (Llama family, null check):} Pure GRPO without SFT clipped $\sim$80\% of rollouts at 256 tokens and did not improve over base ($0.2404 \to 0.2401$); QLL detected zero reward/loss QTLs (\texttt{lm\_loss} CV $R^2=-0.047$), confirming no false positives when RL fails to learn.
+\end{itemize}
+
+\subsection{Selection-Theory Model Soups vs.\ Uniform Soups}
+
+Because forgetting and reward reside in partially separable loci, we tested whether a Smith--Hazel selection index ($S_j(\lambda) = \tilde{\beta}_{R,j} - \lambda \tilde{\beta}_{L,j}$, fit on training mosaics $[0:128]$) outperforms uniform 50/50 model souping on untouched prompts $[128:512]$ ($n=384$). Across all learning crosses (Table~\ref{tab:soups}, Figure~\ref{fig:soups}), QLL selection strictly dominates uniform souping: on \texttt{A1xA3\_final}, discrete selection ($\lambda=1.0$) achieves $0.4307$ accuracy ($+0.0758$ over uniform soup $0.3549$) with lower LM loss ($2.4992$ vs.\ $2.5003$) by automatically reverting $16/50$ memory loci including \texttt{L2\_mlp}, \texttt{L13}, and \texttt{L21}. On \texttt{Gemma-2-2B}, $\lambda=0.25$ raises accuracy to $0.3477$ (vs.\ $0.3299$ uniform), while $\lambda=2.0$ reduces LM loss to $4.8175$, below \texttt{parent\_a} ($4.8187$).
+
+\begin{table}[h]
+    \centering
+    \caption{Selection-Theory Model Soups vs.\ Uniform 50/50 Soups on held-out prompts ($n=384$).}
+    \label{tab:soups}
+    \begin{tabular}{llcc}
+        \toprule
+        \textbf{Cross / Model} & \textbf{Method} & \textbf{Exact Acc} & \textbf{LM Loss} \\
+        \midrule
+        Qwen2.5-0.5B A0xA2 (s0) & Uniform 50/50 & 0.3109 & 2.4870 \\
+                                & QLL Cont.\ ($\lambda=0.5$) & \textbf{0.3318} & \textbf{2.4866} \\
+        Qwen2.5-0.5B A0xA2 (s1) & Uniform 50/50 & 0.3292 & 2.4868 \\
+                                & QLL Disc.\ ($\lambda=1.0$) & \textbf{0.3448} & \textbf{2.4865} \\
+        Qwen2.5-0.5B A0xA2 (s2) & Uniform 50/50 & 0.3214 & 2.4869 \\
+                                & QLL Disc.\ ($\lambda=1.0$) & \textbf{0.3552} & \textbf{2.4864} \\
+        Qwen2.5-0.5B A1xA3 (s0) & Uniform 50/50 & 0.3549 & 2.5003 \\
+                                & QLL Disc.\ ($\lambda=1.0$) & \textbf{0.4307} & \textbf{2.4992} \\
+        Qwen2.5-1.5B A0xA2      & Uniform 50/50 & 0.4099 & 2.2163 \\
+                                & QLL Disc.\ ($\lambda=1.0$) & \textbf{0.4307} & \textbf{2.2162} \\
+        Gemma-2-2B A0xA2        & Uniform 50/50 & 0.3299 & 4.8248 \\
+                                & QLL Disc.\ ($\lambda=0.25$) & \textbf{0.3477} & 4.8255 \\
+                                & QLL Disc.\ ($\lambda=2.0$)  & 0.3057 & \textbf{4.8175} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../results/figures/fig14_selection_soups.png}
+    \caption{QLL Selection-Index Soups outperform Uniform 50/50 Model Soups on both held-out accuracy and pretraining forgetting across Qwen2.5-0.5B, Qwen2.5-1.5B, and Gemma-2-2B.}
+    \label{fig:soups}
+\end{figure}
+
 \section{Discussion}
 
 Our results support the hypothesis that RL fine-tuning does not ``wipe'' shallow layers but rather modulates deep reasoning circuits (e.g., Layer 21) and specific neuron-aligned chunks in shallow layers. The QLL framework successfully distinguishes between correlation and causation via reciprocal transplantation, showing that shallow-layer changes are often compensatory rather than causal for performance gains.

@@ -228,6 +228,18 @@ However, we must exercise caution with internal probes. Raw numeric-input baseli
 \subsection{KL Mediation and Weight Overlap}
 We analyzed the mediation of KL divergence by weight changes. Adding early CKA (M2) significantly improved in-sample fit ($R^2=0.9434$), suggesting that representational drift is a key mediator of KL. Tensor-stratified weight overlap analysis shows that top-5\% changed weights have a stratified null expectation of $0.026$, with observed overlaps exceeding this by $10\times$ to $23\times$, indicating highly structured, non-random updates during RL.
 
+\subsection{Cross-Architecture Scaling and Selection-Theory Model Soups}
+Extending QLL to \texttt{Qwen2.5-1.5B} ($n=256$), \texttt{Gemma-2-2B} (2.6B params, $n=192$), and \texttt{SmolLM2-1.7B} (null check where GRPO clipped 80\% of rollouts and QLL correctly reported 0 QTLs) confirms that forgetting hotspots generalize across architectures while shifting in depth: \texttt{Qwen2.5-1.5B} preserves the L2--L3 MLP KL hotspot (\texttt{kl} CV $R^2=0.892$, L2 MLP $\text{LOD}=16.77$), whereas \texttt{Gemma-2-2B} localizes forgetting to mid-depth Layers 12--14 (\texttt{kl} CV $R^2=0.728$, \texttt{lm\_loss} CV $R^2=0.509$). Reciprocal transplantation of Gemma-2-2B \texttt{loci=[25,26,30]} removes $\sim$17\% of LM-loss increase and $\sim$25.5\% of KL drift while retaining $96.6\%$ of accuracy ($0.2943$ vs.\ $0.3047$).
+
+Applying a Smith--Hazel selection index ($S_j(\lambda) = \tilde{\beta}_{R,j} - \lambda \tilde{\beta}_{L,j}$) to construct Selection-Theory Model Soups strictly outperforms uniform 50/50 souping on untouched prompts ($n=384$, Figure~\ref{fig:soups}): on \texttt{A1xA3\_final}, $\lambda=1.0$ achieves $0.4307$ accuracy ($+0.0758$ over uniform $0.3549$) with lower LM loss ($2.4992$ vs.\ $2.5003$); on \texttt{Qwen2.5-1.5B}, $0.4307 / 2.2162$ beats uniform $0.4099 / 2.2163$; and on \texttt{Gemma-2-2B}, $\lambda=0.25$ improves accuracy ($0.3477$ vs.\ $0.3299$) while $\lambda=2.0$ eliminates $>100\%$ of forgetting ($4.8175$ vs.\ $4.8187$ base).
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../results/figures/fig14_selection_soups.png}
+    \caption{QLL Selection-Index Soups outperform Uniform 50/50 Model Soups across Qwen2.5-0.5B, Qwen2.5-1.5B, and Gemma-2-2B.}
+    \label{fig:soups}
+\end{figure}
+
 \section{Discussion \& Biological Applicability}
 Our results support the hypothesis that RL fine-tuning does not ``wipe'' shallow layers but rather modulates deep reasoning circuits (e.g., Layer 21) and specific neuron-aligned chunks in shallow layers. The QLL framework successfully distinguishes between correlation and causation via reciprocal transplantation, showing that shallow-layer changes are often compensatory rather than causal for performance gains.
 

@@ -207,7 +207,7 @@ def build_mosaic_state_dict(
     num_heads = config.num_attention_heads
     num_kv_heads = config.num_key_value_heads
     hidden_size = config.hidden_size
-    head_dim = hidden_size // num_heads
+    head_dim = getattr(config, 'head_dim', None) or (hidden_size // num_heads)
     
     # Get loci and validate genotype length
     loci = list_loci(num_layers, num_heads, num_kv_heads, granularity)
@@ -263,18 +263,21 @@ def build_mosaic_state_dict(
             prefix_attn = f'model.layers.{i}.input_layernorm.'
             prefix_self_attn = f'model.layers.{i}.self_attn.'
             prefix_post_attn = f'model.layers.{i}.post_attention_layernorm.'
+            prefix_pre_ff = f'model.layers.{i}.pre_feedforward_layernorm.'
+            prefix_post_ff = f'model.layers.{i}.post_feedforward_layernorm.'
             prefix_mlp = f'model.layers.{i}.mlp.'
-            
-            # Attention block: input_layernorm + self_attn.*
+            has_ff_norms = any(k.startswith(prefix_pre_ff) for k in sd_b)
+
+            # Attention block: input_layernorm + self_attn.* (+ post_attention_layernorm in Gemma-2)
             if attn_bit == 1:
                 for key in sd_b:
-                    if key.startswith(prefix_attn) or key.startswith(prefix_self_attn):
+                    if key.startswith(prefix_attn) or key.startswith(prefix_self_attn) or (has_ff_norms and key.startswith(prefix_post_attn)):
                         out[key] = sd_b[key].clone()
-            
-            # MLP block: post_attention_layernorm + mlp.*
+
+            # MLP block: (post_attention_layernorm if Qwen2/Llama else pre/post_feedforward_layernorm) + mlp.*
             if mlp_bit == 1:
                 for key in sd_b:
-                    if key.startswith(prefix_post_attn) or key.startswith(prefix_mlp):
+                    if key.startswith(prefix_mlp) or (not has_ff_norms and key.startswith(prefix_post_attn)) or key.startswith(prefix_pre_ff) or key.startswith(prefix_post_ff):
                         out[key] = sd_b[key].clone()
         
         # Handle head locus (last)
@@ -372,11 +375,18 @@ def build_mosaic_state_dict(
             mlp_bit = locus_to_bit[f'mlp_{i}']
             
             prefix_post_attn = f'{prefix}post_attention_layernorm.'
+            prefix_pre_ff = f'{prefix}pre_feedforward_layernorm.'
+            prefix_post_ff = f'{prefix}post_feedforward_layernorm.'
             prefix_mlp = f'{prefix}mlp.'
+            has_ff_norms = any(k.startswith(prefix_pre_ff) for k in sd_b)
+            if has_ff_norms and sum_attn_bits > total_attn_bits / 2:
+                for key in sd_b:
+                    if key.startswith(prefix_post_attn):
+                        out[key] = sd_b[key].clone()
             
             if mlp_bit == 1:
                 for key in sd_b:
-                    if key.startswith(prefix_post_attn) or key.startswith(prefix_mlp):
+                    if key.startswith(prefix_mlp) or (not has_ff_norms and key.startswith(prefix_post_attn)) or key.startswith(prefix_pre_ff) or key.startswith(prefix_post_ff):
                         out[key] = sd_b[key].clone()
         
         # Handle head locus (last)

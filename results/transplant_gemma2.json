@@ -1,0 +1,42 @@
+{
+  "cross_name": "A0xA2_gemma2",
+  "granularity": "G-block",
+  "seed": 0,
+  "loci": [
+    25,
+    26,
+    30
+  ],
+  "n_eval": 384,
+  "eval_offset": 128,
+  "results": [
+    {
+      "name": "parent_a",
+      "exact_acc": 0.109375,
+      "reward": 0.1776041666666667,
+      "lm_loss": 4.5947637259960175,
+      "kl_to_pa": 0.0
+    },
+    {
+      "name": "parent_b",
+      "exact_acc": 0.3046875,
+      "reward": 0.4000000000000001,
+      "lm_loss": 4.6037814021110535,
+      "kl_to_pa": 0.0763821867585083
+    },
+    {
+      "name": "rescue",
+      "exact_acc": 0.2942708333333333,
+      "reward": 0.3872395833333333,
+      "lm_loss": 4.602281391620636,
+      "kl_to_pa": 0.056888490978668
+    },
+    {
+      "name": "transfer",
+      "exact_acc": 0.13541666666666666,
+      "reward": 0.2096354166666667,
+      "lm_loss": 4.5959592461586,
+      "kl_to_pa": 0.0016159685042938753
+    }
+  ]
+}

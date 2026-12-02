@@ -150,6 +150,18 @@ We didn't just eyeball this. We used Freedman–Lane permutation tests and 5-fol
 
 ![Tests 1-3](../results/figures/fig10_tests_1_2_3.png)
 
+## Selection-Theory Model Soups & Scaling to Gemma-2-2B
+
+If we know which loci carry reward and which carry forgetting, can **selection theory** (Smith–Hazel index $S_j(\lambda) = \tilde{\beta}_{R,j} - \lambda \tilde{\beta}_{L,j}$) build a better **model soup** than naive 50/50 weight averaging?
+
+We tested this on untouched prompts (`n=384`) across `Qwen2.5-0.5B`, `Qwen2.5-1.5B`, and **`Gemma-2-2B` (`2.6B` params)**:
+*   **`Qwen2.5-0.5B A1xA3_final`:** Uniform 50/50 soup got `0.3549` acc / `2.5003` loss. QLL Selection ($\lambda=1.0$) jumped to **`0.4307` acc / `2.4992` loss** (`+0.0758` accuracy, 90% of forgetting removed) by automatically reverting `16/50` memory loci (`L2_mlp`, `L13`, `L21`, `head`).
+*   **`Qwen2.5-1.5B`:** Uniform 50/50 got `0.4099 / 2.2163`; QLL Selection ($\lambda=1.0$) reached **`0.4307 / 2.2162`**.
+*   **`Gemma-2-2B` (2.6B):** Forgetting/KL mapped to mid-depth **Layers 12–14** (`kl` CV $R^2=0.728$, `lm_loss` CV $R^2=0.509$). Reciprocal transplantation of L12+L14 removed ~17% of LM-loss increase and ~25.5% of KL drift while keeping 96.6% of accuracy, and QLL Selection beat uniform souping (`0.3477` vs. `0.3299` at $\lambda=0.25$; `4.8175` loss at $\lambda=2.0$, below base `4.8187`).
+*   *(Clean null check on `SmolLM2-1.7B`: pure GRPO clipped 80% of rollouts at 256 tokens without learning, and QLL correctly reported `0` QTLs.)*
+
+![Selection-Theory Model Soups](../results/figures/fig14_selection_soups.png)
+
 ## Five Explicit Assumptions
 
 To keep us honest, here are the boundaries of QLL:

@@ -10,7 +10,7 @@ def list_loci(
     model_type: str = "gpt_neox",
 ) -> list[dict]:
     """Return ordered list of locus metadata dicts for GPT-NeoX or Qwen2."""
-    if model_type == "qwen2":
+    if model_type in ("qwen2", "qwen3", "gemma2", "llama", "mistral"):
         from mosaic.qwen2_mosaic import list_loci as qwen2_list_loci
         return qwen2_list_loci(L, H, int(num_kv_heads or H), granularity)
     """
@@ -130,7 +130,7 @@ def build_mosaic_state_dict(
     Returns:
         New state dict with interpolated parameters.
     """
-    if getattr(config, "model_type", "gpt_neox") == "qwen2" and alphas is None:
+    if getattr(config, "model_type", "gpt_neox") in ("qwen2", "qwen3", "gemma2", "llama", "mistral") and alphas is None:
         from mosaic.qwen2_mosaic import build_mosaic_state_dict as qwen2_build
         g_ints = [int(c) for c in genotype]
         return qwen2_build(pa_sd, pb_sd, g_ints, granularity, config)
