@@ -186,7 +186,7 @@ To test causality, we performed reciprocal transplantation on the identified hot
 
 For A0xA2 (Parent A accuracy $0.078$, LM loss $2.4863$), reverting L2/L3 MLPs (Rescue) removes $\sim$45--60\% of the LM loss degradation without sacrificing task accuracy. Conversely, transferring these shallow layers alone yields minimal accuracy gain ($0.096$--$0.102$). This refutes causal linkage drag between reward and forgetting at L2/L3.
 
-For A1xA3\_final (Parent A accuracy $0.287$, LM loss $2.4988$), rescuing Layer 21 removes $\sim$78\% of the LM loss increase while maintaining accuracy ($0.367$ vs.\ $0.370$), whereas transferring Layer 21 alone reproduces $\sim$60\% of the loss increase with zero accuracy gain ($0.287$). This cleanly decouples forgetting from reward: Layer 21 carries most of the pretraining forgetting but none of the task reward.
+For A1xA3\_final (Parent A accuracy $0.287$, LM loss $2.4988$), rescuing Layer 21 removes $\sim$78\% of the LM loss increase while maintaining accuracy ($0.367$ vs.\ $0.370$), whereas transferring Layer 21 alone reproduces $\sim$60\% of the loss increase with zero accuracy gain ($0.287$). This cleanly decouples forgetting from reward: Layer 21 carries most of the pretraining forgetting but none of the task reward. We note two caveats: LM loss shifts are on the order of $10^{-3}$ on a single probe set without confidence intervals, and \texttt{A1xA3\_final} was evaluated on a single seed using loci identified from the same models (evaluated on disjoint prompts 128--511).
 
 \begin{figure}[h]
     \centering
@@ -215,7 +215,7 @@ Thus, even within a single MLP layer, KL drift and forgetting concentrate in loc
 
 In the honesty track, conflicting RL training wiped value adherence ($63.5\% \to 0.0\%$). QTL mapping identified Layer 13 (Locus 28) as the primary locus for value adherence ($LOD \approx 4.85$), distinct from shallow-layer forgetting loci.
 
-However, we must exercise caution with internal probes. Raw numeric-input baselines already achieve high accuracy ($acc=0.723$). Hidden-state probes peak at Layer 15 ($bal\_acc=0.733$) but drop significantly by Layer 24. This indicates that while Layer 13 is statistically associated with honesty, the internal representation of ``solvability'' is weakly supported above simple arithmetic shortcuts.
+However, we must exercise caution with internal probes. Raw numeric-input baselines already achieve high accuracy ($acc=0.723$, $bal\_acc=0.671$, $\text{AUROC}=0.761$). Hidden-state probes peak at Layer 15 ($bal\_acc=0.733$, $\text{AUROC}=0.821$) and drop to $bal\_acc=0.630$ ($\text{AUROC}=0.740$) by Layer 24. This indicates that while Layer 13 is statistically associated with honesty, internal ``solvability'' is only weakly supported above simple arithmetic shortcuts. Conceptually, behavioral collapse despite partial mid-layer retention parallels the ``Dark Memories'' phenomenon reported in activation-space transfer \cite{cheng2026platoskey}, motivating future integration of weight-space QLL with activation-space Procrustes recovery.
 
 \begin{figure}[h]
     \centering
@@ -226,7 +226,7 @@ However, we must exercise caution with internal probes. Raw numeric-input baseli
 
 \subsection{KL Mediation and Weight Overlap}
 
-We analyzed the mediation of KL divergence by weight changes. Adding early CKA (M2) significantly improved in-sample fit ($R^2=0.9434$), suggesting that representational drift is a key mediator of KL. Tensor-stratified weight overlap analysis shows that top-5\% changed weights have a stratified null expectation of $0.026$, with observed overlaps exceeding this by $10\times$ to $23\times$, indicating highly structured, non-random updates during RL.
+We analyzed the mediation of KL divergence by weight changes using the updated checkpoint metrics (\texttt{metrics.parquet}, computed with the fixed \texttt{\textbackslash n\textbackslash n} + EOS completion mask). Adding early CKA (M2) improved in-sample fit ($R^2=0.9434$, $F_p=1.81\times 10^{-5}$ over M1 $R^2=0.8945$, $F_p=0.0586$), though external leave-one-arm-out CV gain over M0 ($0.8296$) was modest ($+0.014$ to $0.8437$; LOSO $0.8767$ vs.\ $0.8682$). Note on data provenance: full-cross \texttt{mosaics.parquet} KL values for \texttt{Qwen2.5-0.5B} were computed prior to the \texttt{\textbackslash n\textbackslash n} stop-mask fix, whereas \texttt{metrics.parquet}, \texttt{mosaics\_l2l3\_aligned.parquet}, and all \texttt{1.5B}/\texttt{1.7B}/\texttt{2.6B} runs use the fixed mask. Tensor-stratified weight overlap analysis (conditioned on actual per-tensor top-$k$ hit counts) shows that top-5\% changed weights have a stratified null expectation of $0.0259$--$0.0270$, with observed overlaps exceeding this by $10.1\times$ to $23.1\times$, indicating structured, non-random updates during RL.
 
 \subsection{Cross-Architecture Scaling: Qwen2.5-1.5B, Gemma-2-2B, and SmolLM2-1.7B}
 
@@ -239,7 +239,7 @@ To test whether QLL generalizes beyond \texttt{Qwen2.5-0.5B}, we extended the pi
 
 \subsection{Selection-Theory Model Soups vs.\ Uniform Soups}
 
-Because forgetting and reward reside in partially separable loci, we tested whether a Smith--Hazel selection index ($S_j(\lambda) = \tilde{\beta}_{R,j} - \lambda \tilde{\beta}_{L,j}$, fit on training mosaics $[0:128]$) outperforms uniform 50/50 model souping on untouched prompts $[128:512]$ ($n=384$). Across all learning crosses (Table~\ref{tab:soups}, Figure~\ref{fig:soups}), QLL selection strictly dominates uniform souping: on \texttt{A1xA3\_final}, discrete selection ($\lambda=1.0$) achieves $0.4307$ accuracy ($+0.0758$ over uniform soup $0.3549$) with lower LM loss ($2.4992$ vs.\ $2.5003$) by automatically reverting $16/50$ memory loci including \texttt{L2\_mlp}, \texttt{L13}, and \texttt{L21}. On \texttt{Gemma-2-2B}, $\lambda=0.25$ raises accuracy to $0.3477$ (vs.\ $0.3299$ uniform), while $\lambda=2.0$ reduces LM loss to $4.8175$, below \texttt{parent\_a} ($4.8187$).
+Because forgetting and reward reside in partially separable loci, we tested whether a Smith--Hazel selection index ($S_j(\lambda) = \tilde{\beta}_{R,j} - \lambda \tilde{\beta}_{L,j}$, fit on training mosaics $[0:128]$) outperforms uniform 50/50 model souping on untouched prompts $[128:512]$ ($n=384$). Across all learning crosses (Table~\ref{tab:soups}, Figure~\ref{fig:soups}), QLL selection strictly dominates uniform souping: on \texttt{A1xA3\_final}, discrete selection ($\lambda=1.0$) achieves $0.4307$ accuracy ($+0.0758$ over uniform soup $0.3549$) with lower LM loss ($2.4992$ vs.\ $2.5003$) by automatically reverting $16/50$ memory loci including \texttt{L2\_mlp}, \texttt{L13}, and \texttt{L21}. On \texttt{Gemma-2-2B}, $\lambda=0.25$ raises accuracy to $0.3477$ (vs.\ $0.3299$ uniform) at a minor LM-loss trade-off ($4.8255$ vs.\ $4.8248$), while $\lambda=2.0$ reduces LM loss to $4.8175$, below \texttt{parent\_a} ($4.8187$).
 
 \begin{table}[h]
     \centering
@@ -320,6 +320,11 @@ arXiv preprint arXiv:1707.06347.
 Shao, Z., Wang, P., Zhu, Q., Xu, R., Song, J., Bi, X., Zhang, H., Zhang, M., Li, Y.~K., Wu, Y., and Guo, D. (2024).
 DeepSeekMath: Pushing the limits of mathematical reasoning in open language models.
 arXiv preprint arXiv:2402.03300.
+
+\bibitem{cheng2026platoskey}
+Cheng, V., Liu, J., Yau, M., and R{\'e}, C. (2026).
+Plato's Key: Interchangeable Representations Without Gradients.
+Stanford Hazy Research Blog, Nov 25, 2026.
 
 \end{thebibliography}
 
