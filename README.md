@@ -52,7 +52,7 @@ In quantitative genetics, when selecting for a beneficial allele (task reward) i
 | Path | Contents |
 | :--- | :--- |
 | [`paper/qll_arxiv.pdf`](paper/qll_arxiv.pdf) · [`paper/qll_biorxiv.pdf`](paper/qll_biorxiv.pdf) | Preprint manuscripts (arXiv & bioRxiv formatting + LaTeX sources) |
-| [`paper/qll_substack.md`](paper/qll_substack.md) · [`paper/qll_hacker_news.md`](paper/qll_hacker_news.md) | Long-form Substack essay and Hacker News technical post |
+| [`paper/qll_substack_ready.md`](paper/qll_substack_ready.md) · [`paper/qll_hacker_news.txt`](paper/qll_hacker_news.txt) | Substack essay and plain-text Hacker News submission |
 | [`docs/REVIEW_RESPONSE.md`](docs/REVIEW_RESPONSE.md) | External review statistical fixes, LOAO/LOSO CV, and causal caveats |
 | [`docs/PLATO_KEY_AND_SELECTION_SOUP.md`](docs/PLATO_KEY_AND_SELECTION_SOUP.md) | Smith–Hazel selection soups and cross-architecture scaling |
 | [`REPORT.md`](REPORT.md) · [`docs/METHODS.md`](docs/METHODS.md) | Original Track 1/2 report and mathematical derivations |
