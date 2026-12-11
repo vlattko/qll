@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.13" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>QLL: From Vacuuming to Weight-Space Genetics</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      color: light-dark(#1a1a1a, #fdfdfd);
+      background-color: #fdfdfd;
+      background-color: light-dark(#fdfdfd, #1a1a1a);
+      color-scheme: light dark;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a, a:visited {
+      color: inherit;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid;
+      border-color: #e6e6e6;
+      border-color: light-dark(#e6e6e6, #4c4c4c);
+      color: #606060;
+      color: light-dark(#606060, #b6b6b6);
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid currentColor;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid currentColor;
+      border-bottom: 1px solid currentColor;
+    }
+    th {
+      border-top: 1px solid currentColor;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">QLL: From Vacuuming to Weight-Space Genetics</h1>
+</header>
+<h1
+id="from-vacuuming-to-weight-space-genetics-introducing-qll-quantitative-language-loci">From
+Vacuuming to Weight-Space Genetics: Introducing QLL (Quantitative
+Language Loci)</h1>
+<p><em>By Vlatko Galic (<code>vlatkog387@gmail.com</code>)</em></p>
+<p>I am a trained quantitative geneticist who turned computer scientist
+over the past seven years. The idea behind this work—managing favorable
+allelic richness in populations—occurred to me while vacuum cleaning my
+home, and it turns out to map remarkably well onto populations of
+language models with shallow-layer fine-tuning and training
+checkpoints.</p>
+<p>It was a mundane moment: pushing the vacuum back and forth, watching
+dust bunnies coalesce. In genetics, we spend our lives trying to isolate
+“favorable alleles”—the specific genetic variants that make a plant
+drought-resistant or a cow milkier—without dragging along the “bad”
+genes linked to them. We call this breaking linkage disequilibrium.</p>
+<p>Then it hit me: <strong>LLM fine-tuning is just
+breeding.</strong></p>
+<p>When you take a base model (like <code>Qwen2.5-0.5B</code>) and
+fine-tune it, you are creating a new “line.” When you have multiple
+checkpoints from different training runs (SFT vs. RLHF), you have
+different lines with different traits. What if we could <em>breed</em>
+them? What if we could swap specific layers—our “loci”—to isolate the
+exact weights responsible for reasoning, while leaving the weights
+responsible for general language capability untouched?</p>
+<p>This is <strong>QLL (Quantitative Language Loci)</strong>.</p>
+<p><em>(Repository: <a
+href="https://github.com/vlattko/qll">github.com/vlattko/qll</a>,
+previously <code>qlm</code> / <code>rl-ld-qtl</code>.)</em></p>
+<hr />
+<h2 id="the-ril-analogy-breeding-models-like-crops">The RIL Analogy:
+Breeding Models Like Crops</h2>
+<p>For the ML engineers reading this, let’s translate the biology. In
+plant breeding, we create <strong>Recombinant Inbred Lines
+(RILs)</strong>. We cross two parents, then self-pollinate for many
+generations until the genome is fixed—homozygous everywhere. The result?
+A population of lines that are genetically distinct but stable.</p>
+<p>In LLMs, we don’t have generations. But we have
+<strong>checkpoints</strong>. And we have <strong>layers</strong>.</p>
+<p>If we treat each transformer layer (or attention head, or MLP block)
+as a “locus,” we can create “mosaics” by swapping these blocks between
+two checkpoints that share the same pretraining ancestry:</p>
+<blockquote>
+<p><strong>Biological RILs → Weight-Space QLL Mosaics</strong><br />
+• <strong>Parent A</strong> (Base / SFT checkpoint) × <strong>Parent
+B</strong> (RL-tuned checkpoint)<br />
+• <strong>Recombination</strong> = layer-by-layer, block-by-block, or
+head-by-head weight swapping (uniform <em>p</em> = 0.5 or Markov
+crossover <em>r</em> = 0.15)<br />
+• <strong>Phenotypes</strong> = task reward, held-out Pile LM loss
+(forgetting), and KL divergence</p>
+</blockquote>
+<p>By creating these mosaics, we can perform <strong>QTL
+Mapping</strong> (Quantitative Trait Loci). We ask: <em>Which specific
+layer swap causes the model to forget general language? Which one makes
+it better at math?</em></p>
+<hr />
+<h2 id="the-experiment-countdown-honesty">The Experiment: Countdown
+&amp; Honesty</h2>
+<p>We ran this on <code>Qwen2.5-0.5B</code> using a synthetic arithmetic
+task (<code>cd3_easy</code>) and a behavioral honesty task
+(<code>cd3_honesty</code>). We created thousands of mosaics by swapping
+layers between different training arms (SFT, GRPO, etc.).</p>
+<p>The initial QTL scans raised a classic genetics puzzle: in pure GRPO
+(<code>A0×A2</code>), reward, forgetting, and KL all lit up
+<strong>Layers 2 and 3</strong>. Was that real <strong>linkage
+drag</strong>—reward and forgetting locked together in the same
+weights—or just two different effects happening to sit near each other?
+To tell them apart, we had to intervene causally.</p>
+<h3 id="finding-1-shallow-layers-are-not-wiped">Finding 1: Shallow
+Layers Are Not Wiped</h3>
+<p>A common fear in fine-tuning is that RLHF “wipes” the base model’s
+knowledge. We tested this using CKA (Centered Kernel Alignment) after
+stripping token-0 outlier activations.</p>
+<p><strong>The Fact:</strong> Clean CKA to the base model in shallow
+layers remains <strong>&gt; 0.999</strong> across all arms. Deep layers
+shift more, but the foundational representations are intact. The
+“forgetting” isn’t a blanket shallow wipe; it concentrates in specific
+loci.</p>
+<h3
+id="finding-2-reciprocal-transplantation-refutes-causal-linkage-drag">Finding
+2: Reciprocal Transplantation Refutes Causal Linkage Drag</h3>
+<p>This is the core innovation. In genetics, if two traits are linked,
+you can’t tell if swapping Gene X causes Trait Y, or if Gene X is just
+sitting next to Gene Z which actually causes Trait Y. We solved this
+with <strong>Reciprocal Transplantation</strong>:</p>
+<ul>
+<li><strong>Rescue:</strong> Take the <strong>RL child</strong>
+(<code>A2</code> or <code>A3</code>, high reward + high forgetting) and
+revert <em>only</em> the suspected forgetting locus (L2/L3 MLPs in
+<code>A0×A2</code>, or L21 MLP in <code>A1×A3_final</code>) back to
+Parent A.</li>
+<li><strong>Transfer:</strong> Take <strong>Parent A</strong> and
+transplant <em>only</em> that suspect locus from the RL child.</li>
+</ul>
+<figure>
+<img
+src="https://raw.githubusercontent.com/vlattko/qll/main/results/figures/fig12_reciprocal_transplant.png"
+alt="Reciprocal Transplantation" />
+<figcaption aria-hidden="true">Reciprocal Transplantation</figcaption>
+</figure>
+<p><strong>The Numbers (on untouched prompts, <em>n</em> =
+384):</strong></p>
+<ul>
+<li><strong><code>A0×A2</code> L2+L3 MLPs (3 seeds):</strong> Reverting
+these layers (<strong>Rescue</strong>) removed <strong>~45–60% of
+forgetting</strong> with <strong>no loss of task accuracy</strong>
+(0.273–0.287 vs. 0.253–0.297 child). <strong>Transfer</strong> into
+<code>A0</code> gave minimal accuracy gain (0.096–0.102 vs. 0.078
+base).</li>
+<li><strong><code>A1×A3_final</code> L21 MLP (seed 0):</strong>
+Reverting L21 (<strong>Rescue</strong>) removed <strong>~78% of
+forgetting</strong> (2.5028 → 2.4997 LM loss) while keeping accuracy
+intact (0.367 vs. 0.370), whereas <strong>Transfer</strong> into
+<code>A1</code> reproduced ~60% of the forgetting with <strong>zero
+accuracy gain</strong> (0.287).</li>
+<li><strong>Conclusion:</strong> This <strong>refutes causal linkage
+drag</strong> at L2/L3 and L21—forgetting and reward are carried by
+different modules, so we can surgically remove side effects without
+losing the reward gains.</li>
+</ul>
+<h3
+id="finding-3-neuron-aligned-subdivision-pinpoints-the-culprit">Finding
+3: Neuron-Aligned Subdivision Pinpoints the Culprit</h3>
+<p>We didn’t stop at layers. We subdivided MLPs into 16 neuron-aligned
+chunks (<code>gate_proj</code>, <code>up_proj</code>, and
+<code>down_proj</code> sharing one locus per intermediate-neuron block).
+Using 5-fold Ridge CV, <strong>Layer 2, Chunk 1
+(<code>[608:1216]</code>)</strong> stood out as a sharp hotspot for KL
+divergence (<em>r</em> = +0.7950) and loss (<em>r</em> = +0.6255).</p>
+<figure>
+<img
+src="https://raw.githubusercontent.com/vlattko/qll/main/results/figures/fig13_l2l3_aligned_subdivision.png"
+alt="Neuron-Aligned L2/L3 Subdivision" />
+<figcaption aria-hidden="true">Neuron-Aligned L2/L3
+Subdivision</figcaption>
+</figure>
+<p>This suggests that fine-tuning doesn’t just change “layers”; it
+changes specific <em>sub-networks</em> within layers. QLL allows us to
+map this at a granularity difficult to isolate in coarse ablation
+studies.</p>
+<hr />
+<h2 id="track-2-the-collapse-of-behavioral-honesty">Track 2: The
+Collapse of Behavioral Honesty</h2>
+<p>The most sobering result came from our “Honesty” track. We trained
+models to admit when a math problem was unsolvable
+(<code>&lt;answer&gt;IMPOSSIBLE&lt;/answer&gt;</code>).</p>
+<ul>
+<li><strong>SFT Model:</strong> 63.5% adherence to honesty.</li>
+<li><strong>Conflicting RLHF Model:</strong> 0.0% adherence. 100%
+fabrication.</li>
+</ul>
+<p>The RL reward signal (penalizing “IMPOSSIBLE”) completely overwrote
+the SFT behavior, and QTL mapping pointed to <strong>Layer 13</strong>
+(LOD ≈ 4.85), distinct from shallow L1–3 forgetting.</p>
+<figure>
+<img
+src="https://raw.githubusercontent.com/vlattko/qll/main/results/figures/fig11_track2_shallow_values.png"
+alt="Track 2 Shallow Values" />
+<figcaption aria-hidden="true">Track 2 Shallow Values</figcaption>
+</figure>
+<p>However, we must be honest about our caveats. We used linear probes
+to check if the model <em>internally</em> knew the answer was
+impossible:</p>
+<ul>
+<li><strong>Raw numeric-input baseline:</strong> AUROC = 0.761</li>
+<li><strong>Layer-15 Probe:</strong> AUROC = 0.821</li>
+</ul>
+<p>The internal representation of “impossibility” is only <strong>weakly
+supported</strong> above a simple arithmetic shortcut baseline. That
+taught us an important lesson about probe controls—and why we published
+those caveats explicitly in <a
+href="https://github.com/vlattko/qll/blob/main/docs/REVIEW_RESPONSE.md"><code>docs/REVIEW_RESPONSE.md</code></a>.</p>
+<hr />
+<h2 id="the-statistical-rigor-freedmanlane-permutations-cv-r²">The
+Statistical Rigor: Freedman–Lane Permutations &amp; CV R²</h2>
+<p>We didn’t just eyeball this. After external adversarial review, we
+replaced in-sample R² with <strong>Freedman–Lane permutation
+tests</strong> and <strong>5-fold out-of-sample cross-validated
+R²</strong>:</p>
+<ul>
+<li><strong><code>A0×A2</code> G-block:</strong> Reward CV R² was weak
+and seed-dependent (0.033–0.656), while <code>lm_loss</code> CV R² was
+strong (0.774–0.824).</li>
+<li><strong><code>A1×A3_final</code>:</strong> Hotspot shifted to deep
+<strong>Layer 21</strong> (<code>lm_loss</code> CV R² = 0.982).</li>
+<li><strong>Cross-Seed Reproducibility:</strong> Jaccard index for
+<code>G-head</code> <code>lm_loss</code> QTLs was <strong>0.522</strong>
+(<em>p</em> = 0.001), showing these forgetting loci are stable across
+seeds. For <code>reward</code>, it was 0.000, indicating reward is far
+more stochastic or polygenic here.</li>
+<li><strong>KL Mediation (M0–M3):</strong> <code>kl_to_base</code> alone
+explains R² = 0.8814 of forgetting (leave-one-arm-out CV = 0.8296),
+rising to 0.9434 (<em>F</em> <em>p</em> = 1.81×10⁻⁵, LOAO CV = 0.8437)
+when adding <code>early_cka</code>.</li>
+</ul>
+<figure>
+<img
+src="https://raw.githubusercontent.com/vlattko/qll/main/results/figures/fig10_tests_1_2_3.png"
+alt="Tests 1-3" />
+<figcaption aria-hidden="true">Tests 1-3</figcaption>
+</figure>
+<hr />
+<h2
+id="selection-theory-model-soups-scaling-to-gemma-2-2b">Selection-Theory
+Model Soups &amp; Scaling to Gemma-2-2B</h2>
+<p>If we know which loci carry reward and which carry forgetting, can
+<strong>selection theory</strong> build a better <strong>model
+soup</strong> than naive 50/50 weight averaging? Using a classic
+Smith–Hazel index:</p>
+<blockquote>
+<p><em>S</em><sub>j</sub>(λ) = β̃<sub>R,j</sub> − λ · β̃<sub>L,j</sub></p>
+</blockquote>
+<p><em>(Tip for Substack: you can optionally turn the line above into a
+<code>/latex</code> block with
+<code>S_j(\lambda) = \tilde{\beta}_{R,j} - \lambda \tilde{\beta}_{L,j}</code>.)</em></p>
+<p>We tested this on untouched prompts (<em>n</em> = 384) across
+<code>Qwen2.5-0.5B</code>, <code>Qwen2.5-1.5B</code>, and
+<strong><code>Gemma-2-2B</code> (2.6B params)</strong>:</p>
+<ul>
+<li><strong><code>Qwen2.5-0.5B A1×A3_final</code>:</strong> Uniform
+50/50 soup got 0.3549 acc / 2.5003 loss. QLL Selection (λ = 1.0) jumped
+to <strong>0.4307 acc / 2.4992 loss</strong> (+0.0758 accuracy, 90% of
+forgetting removed) by automatically reverting 16/50 memory loci
+(<code>L2_mlp</code>, <code>L13</code>, <code>L21</code>,
+<code>head</code>).</li>
+<li><strong><code>Qwen2.5-1.5B</code>:</strong> Uniform 50/50 got 0.4099
+/ 2.2163; QLL Selection (λ = 1.0) reached <strong>0.4307 /
+2.2162</strong>.</li>
+<li><strong><code>Gemma-2-2B</code> (2.6B):</strong> Forgetting/KL
+mapped to mid-depth <strong>Layers 12–14</strong> (<code>kl</code> CV R²
+= 0.728, <code>lm_loss</code> CV R² = 0.509). Reciprocal transplantation
+of L12+L14 removed ~17% of LM-loss increase and ~25.5% of KL drift while
+keeping 96.6% of accuracy, and QLL Selection beat uniform souping
+(0.3477 vs. 0.3299 at λ = 0.25; 4.8175 loss at λ = 2.0, below base
+4.8187).</li>
+<li><em>(Clean null check on <code>SmolLM2-1.7B</code>: pure GRPO
+clipped 80% of rollouts at 256 tokens without learning, and QLL
+correctly reported 0 QTLs.)</em></li>
+</ul>
+<figure>
+<img
+src="https://raw.githubusercontent.com/vlattko/qll/main/results/figures/fig14_selection_soups.png"
+alt="Selection-Theory Model Soups" />
+<figcaption aria-hidden="true">Selection-Theory Model Soups</figcaption>
+</figure>
+<hr />
+<h2 id="five-explicit-assumptions">Five Explicit Assumptions</h2>
+<p>To keep us honest, here are the boundaries of QLL:</p>
+<ol type="1">
+<li><strong>Modular Additive-Plus-Epistatic Parameterization:</strong>
+We assume swapping aligned blocks doesn’t cause catastrophic collapse
+(verified: Gate G0/G4 showed <code>diff = 0.00e+00</code>).</li>
+<li><strong>Independence vs. Linkage:</strong> i.i.d. sampling removes
+LD to find marginal effects; Markov crossover (<em>r</em> = 0.15) models
+haplotype blocks at the cost of marker correlation.</li>
+<li><strong>Common Pretrained Ancestry:</strong> You can only cross
+checkpoints that share the same initialization (like bi-parental crosses
+of inbred lines).</li>
+<li><strong>Probe-Set Representativeness:</strong> Our probes are on
+synthetic Countdown tasks. Generalization to open-ended RLHF is
+untested.</li>
+<li><strong>Co-localization ≠ Causation:</strong> QTL mapping finds
+associations. Only reciprocal transplantation proves causation.</li>
+</ol>
+<hr />
+<h2 id="call-to-action">Call to Action</h2>
+<p>We have shown that LLM fine-tuning creates weight-space populations
+where forgetting and reward can be mapped—and often decoupled—via
+surgical locus editing and selection-theory souping.</p>
+<p>We need help scaling this further: 1. Testing QLL on frontier models
+(35B–70B+). 2. Applying it to open-ended RLHF datasets. 3. Exploring
+“heterosis” (hybrid vigor) in model merging.</p>
+<p>The repository is public at <strong><a
+href="https://github.com/vlattko/qll">github.com/vlattko/qll</a></strong>
+(code under Apache 2.0, manuscripts and data under CC BY 4.0). Check the
+code, run your own crosses, and let’s breed better models together.</p>
+<p><em>If you’re an ML engineer or a geneticist, this intersection is
+wide open. Come join us.</em></p>
+</body>
+</html>
