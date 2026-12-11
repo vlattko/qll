@@ -172,15 +172,13 @@ To keep us honest, here are the boundaries of QLL:
 4.  **Probe-Set Representativeness:** Our probes are on synthetic Countdown tasks. Generalization to open-ended RLHF is untested.
 5.  **Co-localization $\neq$ Causation:** QTL mapping finds correlations. Only reciprocal transplantation proves causation.
 
-## Call to Action
+## What's Next
 
-We have shown that LLM fine-tuning creates "genetic" populations of weights with linkage drag, and that we can surgically edit these loci to decouple reward from forgetting.
+LLM fine-tuning creates weight-space populations where forgetting and reward can be mapped—and often decoupled—via surgical locus editing and selection-theory souping.
 
-But this is just the beginning. We need your help to:
-1.  Scale QLL to frontier models (70B+).
-2.  Apply it to open-ended RLHF datasets.
-3.  Explore "heterosis" (hybrid vigor) in model merging.
+Three open directions I plan to explore next (and that anyone is free to test with the code):
+1.  Scaling QLL to larger open-weights reasoning models (35B–70B+).
+2.  Applying the pipeline to open-ended RLHF datasets beyond synthetic Countdown.
+3.  Testing whether "heterosis" (hybrid vigor) appears when crossing complementary post-training lines.
 
-The repository is now public at **[`https://github.com/vlattko/qll`](https://github.com/vlattko/qll)** (code under Apache 2.0, manuscripts/figures under CC BY 4.0). Check the code, run your own crosses, and let’s breed better models together.
-
-*If you’re an ML engineer or a geneticist, this intersection is wide open. Come join us.*
+The repository, manuscripts, and result tables are public at **[`https://github.com/vlattko/qll`](https://github.com/vlattko/qll)** (code under Apache 2.0, manuscripts and figures under CC BY 4.0). Fork it, run your own crosses, or open an issue if you spot something worth testing.

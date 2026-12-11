@@ -134,15 +134,13 @@ To keep us honest, here are the boundaries of QLL:
 
 ---
 
-## Call to Action
+## What's Next
 
-We have shown that LLM fine-tuning creates weight-space populations where forgetting and reward can be mapped—and often decoupled—via surgical locus editing and selection-theory souping.
+LLM fine-tuning creates weight-space populations where forgetting and reward can be mapped—and often decoupled—via surgical locus editing and selection-theory souping.
 
-We need help scaling this further:
-1. Testing QLL on frontier models (35B–70B+).
-2. Applying it to open-ended RLHF datasets.
-3. Exploring "heterosis" (hybrid vigor) in model merging.
+Three open directions worth testing next:
+1. Scaling QLL to larger open-weights reasoning models (35B–70B+).
+2. Applying the pipeline to open-ended RLHF datasets beyond synthetic Countdown.
+3. Testing whether "heterosis" (hybrid vigor) appears when crossing complementary post-training lines.
 
-The repository is public at **[github.com/vlattko/qll](https://github.com/vlattko/qll)** (code under Apache 2.0, manuscripts and data under CC BY 4.0). Check the code, run your own crosses, and let’s breed better models together.
-
-*If you’re an ML engineer or a geneticist, this intersection is wide open. Come join us.*
+The repository, manuscripts, and result tables are public at **[github.com/vlattko/qll](https://github.com/vlattko/qll)** (code under Apache 2.0, manuscripts and data under CC BY 4.0). Check the code, run your own crosses, or open an issue if you try it on another model family.
