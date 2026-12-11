@@ -12,7 +12,7 @@ When you take a base model (like `Qwen2.5-0.5B`) and fine-tune it, you are creat
 
 This is **QLL (Quantitative Language Loci)**.
 
-*(Note: The repository, previously known as `qlm` or `rl-ld-qtl`, is being renamed to `qll` to reflect this genetic framing.)*
+*(Repository: [`https://github.com/vlattko/qll`](https://github.com/vlattko/qll), previously `qlm` / `rl-ld-qtl`.)*
 
 ## The RIL Analogy: Breeding Models Like Crops
 
@@ -47,7 +47,7 @@ By creating these mosaics, we can perform **QTL Mapping** (Quantitative Trait Lo
 
 We ran this on `Qwen2.5-0.5B` using a synthetic arithmetic task (`cd3_easy`) and a behavioral honesty task (`cd3_honesty`). We created thousands of mosaics by swapping layers between different training arms (SFT, GRPO, etc.).
 
-The results were startling. They confirmed what geneticists have known for decades: **Linkage Drag is real in neural networks.**
+The initial QTL scans raised a classic genetics puzzle: in pure GRPO (`A0×A2`), reward, forgetting, and KL all lit up **Layers 2 and 3**. Was that real **linkage drag**—reward and forgetting locked together in the same weights—or just two different effects happening to sit near each other? To tell them apart, we had to intervene causally.
 
 ### Finding 1: Shallow Layers Are Not Wiped
 
@@ -181,6 +181,6 @@ But this is just the beginning. We need your help to:
 2.  Apply it to open-ended RLHF datasets.
 3.  Explore "heterosis" (hybrid vigor) in model merging.
 
-The repository is being renamed to **`qll`**. Check the code, run your own crosses, and let’s breed better models together.
+The repository is now public at **[`https://github.com/vlattko/qll`](https://github.com/vlattko/qll)** (code under Apache 2.0, manuscripts/figures under CC BY 4.0). Check the code, run your own crosses, and let’s breed better models together.
 
 *If you’re an ML engineer or a geneticist, this intersection is wide open. Come join us.*

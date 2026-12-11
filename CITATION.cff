@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, methodology, or results, please cite it using the metadata below."
+title: "QLL: Quantitative Language Loci for Causal Dissection of Reinforcement Learning Fine-Tuning"
+authors:
+  - family-names: Galic
+    given-names: Vlatko
+    email: vlatkog387@gmail.com
+repository-code: "https://github.com/vlattko/qll"
+url: "https://github.com/vlattko/qll"
+license: Apache-2.0
+keywords:
+  - quantitative-genetics
+  - qtl-mapping
+  - reinforcement-learning
+  - llm-post-training
+  - mechanistic-interpretability
+  - model-soups
+  - linkage-drag
+date-released: "2026-12-11"

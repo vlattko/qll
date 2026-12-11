@@ -1,0 +1,16 @@
+QLL — Quantitative Language Loci
+Copyright 2026 Vlatko Galic (vlatkog387@gmail.com)
+Repository: https://github.com/vlattko/qll
+
+Code (`train/`, `mosaic/`, `metrics/`, `analysis/`, `data/`, `configs/`) is licensed
+under the Apache License, Version 2.0 (see `LICENSE`).
+
+Manuscripts, figures, documentation, and experimental result artifacts (`paper/`,
+`docs/`, `results/`, `REPORT.md`) are licensed under Creative Commons Attribution 4.0
+International (CC BY 4.0, see `LICENSE-CC-BY-4.0.md`).
+
+If you use, adapt, or build upon this code, methodology, or results, please retain this
+attribution notice and cite:
+
+  Galic, V. (2026). QLL: Quantitative Language Loci for Causal Dissection of
+  Reinforcement Learning Fine-Tuning. GitHub: https://github.com/vlattko/qll

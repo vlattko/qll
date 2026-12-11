@@ -1,105 +1,103 @@
-# QLM: Quantitative Genetic Mapping of RL Fine-Tuning & Linkage Drag in LLMs
+# QLL: Quantitative Language Loci for Causal Dissection of RL Fine-Tuning
 
-> **Quantitative genetics meets mechanistic interpretability:** Treating post-trained LLM checkpoints as parental strains in a Recombinant Inbred Line (RIL) population to map where task-reward gains and pretraining forgetting reside—and whether shallow-layer degradation is driven by **linkage drag**.
+> **Quantitative genetics meets mechanistic interpretability:** Treating post-trained LLM checkpoints as parental strains in a Recombinant Inbred Line (RIL) population to map where task reward and pretraining forgetting reside—test causality via **reciprocal transplantation**—and build **selection-theory model soups** that beat uniform 50/50 weight averaging.
 
-[![Phase](https://img.shields.io/badge/Phase-P6%20Complete-brightgreen)](#4-verified-findings-phases-p0p6-complete)
-[![Gates](https://img.shields.io/badge/Gates%20G0%20%7C%20G1%20%7C%20G2%20%7C%20G4-PASSED-brightgreen)](#4-verified-findings-phases-p0p6-complete)
-[![White Paper](https://img.shields.io/badge/Manuscript-REPORT.md-blue)](REPORT.md)
-
----
-
-## 1. Scientific Motivation & Linkage Drag
-
-A recurring hypothesis in LLM post-training (e.g., debated in the Dwarkesh Patel podcast) claims that **reinforcement learning (RL) overwrites or wipes out shallow-layer representations**, especially when RL shifts strategies away from prior supervised fine-tuning (SFT).
-
-In quantitative genetics and breeding, this phenomenon maps directly onto **linkage drag**: when selection for a beneficial allele (task reward) inadvertently pulls along unfavorable alleles (pretraining forgetting) located on the same tightly linked genomic segment (high physical linkage disequilibrium / autocorrelation).
-
-This project tests whether shallow-layer wiping / linkage drag actually occurs—or whether RL updates target sparse, deeper, or genetically separable subnetworks—by combining **five complementary analytical lenses**:
-
-1. **Recombinant QTL Mapping (`mosaic/`, `analysis/qtl.py`)**: Construct `4,608` weight-swapped mosaic models (`G-layer`, `G-block`, `G-head`) between parental checkpoints (`A0 x A2` and `A1 x A3`) and run single-locus + two-locus epistasis scans with Churchill–Doerge `1,000`-permutation thresholds.
-2. **Representation Linkage Disequilibrium (`metrics/cka.py`, `autocorr.py`, `meff.py`)**: Measure depth-wise CKA decay ($\lambda_{\text{CKA}}$), token-position autocorrelation ($\lambda_{\text{pos}}$), and Li–Ji spectral effective rank ($M_{\text{eff}}$), plus Pythia-1B pretraining LD formation (`analysis/pretrain_ld.py`).
-3. **Rotation vs. Destruction Linear Probes (`metrics/probes.py`)**: Distinguish coordinate *rotation* (frozen base `probe_transfer` drops while retrained `probe_capacity` holds) from irreversible *destruction* across `token_id`, `pos`, and `syntax_role`.
-4. **KL Mediation (`metrics/kl.py`, `analysis/extra_approaches.py`)**: Test RL's Razor (*Shenfeld et al., 2026*)—whether policy KL to base predicts forgetting across all arms and whether shallow representation metrics add explanatory variance.
-5. **Sparse Subnetwork Overlap (`analysis/weight_overlap.py`)**: Measure cross-seed and cross-arm cosine similarity, top-$k\%$ Jaccard overlap, and fold enrichment (*Mukherjee et al., 2025*).
+[![License: Apache 2.0 + CC BY 4.0](https://img.shields.io/badge/License-Apache%202.0%20%2B%20CC%20BY%204.0-blue)](#6-license--attribution)
+[![arXiv Preprint](https://img.shields.io/badge/Manuscript-qll__arxiv.pdf-b31b1b)](paper/qll_arxiv.pdf)
+[![bioRxiv Preprint](https://img.shields.io/badge/Preprint-qll__biorxiv.pdf-green)](paper/qll_biorxiv.pdf)
+[![Review Addendum](https://img.shields.io/badge/Rigor%20Audit-REVIEW__RESPONSE.md-brightgreen)](docs/REVIEW_RESPONSE.md)
 
 ---
 
-## 2. Experimental Architecture & Treatment Arms
+## 1. Scientific Motivation: Linkage Drag vs. Modularity in Post-Training
 
-```mermaid
-flowchart TD
-    A0["A0: Base (Qwen2.5-0.5B)"] -->|"SFT Style A (forward check+steps)"| A1["A1: SFT Parent (step 50 matched)"]
-    A0 -->|"Pure GRPO (lr=5e-6, kl=0.0)"| A2["A2: Pure RL (3 seeds)"]
-    A1 -->|"GRPO + length penalty"| A3["A3: SFT-then-GRPO (3 seeds)"]
-    A1 -->|"GRPO + KL beta=0.04"| A3KL["A3_kl04: Regularized SFT-then-RL"]
-    A2 -->|"SFT on A2 verified rollouts"| A4["A4: On-Policy SFT Control"]
-    A1 -->|"SFT Style B (goal-first)"| A5["A5: Non-RL Strategy-Shift Control"]
+A recurring claim in LLM post-training (e.g., on the Dwarkesh Patel podcast) is that **reinforcement learning (RL) overwrites shallow-layer representations** or wipes out lightly instilled values when strategies shift away from supervised fine-tuning (SFT).
 
-    A0 -.->|"Weight-swap cross A0 x A2"| M["Recombinant Mosaics (G-layer / G-block / G-head)"]
-    A2 -.->|"Weight-swap cross A0 x A2"| M
-    A1 -.->|"Weight-swap cross A1 x A3"| M
-    A3 -.->|"Weight-swap cross A1 x A3"| M
+In quantitative genetics, when selecting for a beneficial allele (task reward) inadvertently pulls along unfavorable alleles (pretraining forgetting) on the same tightly linked chromosome segment, we call it **linkage drag**. In LLMs, co-localization in a naive scan cannot separate **linkage drag / pleiotropy** from **separable loci**. **QLL** resolves this using five complementary lenses plus causal transplantation:
 
-    M -->|"Reward, Pile LM Loss, KL"| QTL["QTL Scans & Epistasis (1,000 Permutations)"]
-    A1 & A2 & A3 & A3KL & A4 & A5 --> P3["P3 Battery (CKA, Autocorr, M_eff, Probes, KL)"]
-```
-
-### Hypotheses
-| ID | Hypothesis | Falsification / Support Criterion |
-| :--- | :--- | :--- |
-| **H0** *(Null)* | RL updates are sparse, deeper/distributed, and do **not** wipe shallow layers | Shallow CKA, probes, $M_{\text{eff}}$, and forgetting QTL show no signal beyond controls |
-| **H1** *(Linkage Drag)* | RL after SFT wipes shallow layers when strategies differ | Shallow CKA/probe transfer/$M_{\text{eff}}$ drop & forgetting QTL map to shallow loci **beyond** `A5` |
-| **H2** *(KL Law)* | Forgetting tracks policy $\text{KL}(\pi_{\text{ft}} \| \pi_{\text{base}})$ regardless of depth | KL explains $\Delta\text{LM Loss}$ across arms; early-layer metrics add no significant $R^2$ |
-| **H3** *(Subnetwork Reproducibility)* | RL modifies a reproducible sparse subnetwork across seeds | Cross-seed QTL sets & top-$k\%$ weight-delta Jaccard exceed permutation/random null |
+1. **Recombinant Mosaic QTL Mapping (`mosaic/`, `analysis/qtl.py`)**: Cross parental checkpoints (`A0×A2`, `A1×A3`, `A1×A5`, `Qwen2.5-1.5B`, `Gemma-2-2B`, `SmolLM2-1.7B`) across `G-layer`, `G-block`, `G-head`, and neuron-aligned MLP subdivisions (`mosaic/mlp_subdivide.py`) using Freedman–Lane `1,000`-permutation tests and 5-fold out-of-sample CV $R^2$.
+2. **Reciprocal Transplantation (`mosaic/reciprocal_transplant.py`)**: Interventional **Rescue** (revert only suspect forgetting loci in the RL child back to base/SFT) and **Transfer** (transplant only those loci into the parent) on untouched prompts ($n=384$).
+3. **Representation LD & Outlier-Cleaned CKA (`metrics/eval_cka_clean.py`)**: Strip token-0 massive activations before measuring $\lambda_{\text{CKA}}$, spectral effective rank ($M_{\text{eff}}$), and coordinate rotation vs. destruction probes (`metrics/probe_val.py`).
+4. **KL Mediation & Tensor-Stratified Overlap (`analysis/extra_approaches.py`, `weight_overlap.py`)**: Test RL's Razor with leave-one-arm-out (LOAO) / leave-one-seed-out (LOSO) external CV and per-tensor stratified overlap nulls.
+5. **Selection-Theory Model Soups (`docs/PLATO_KEY_AND_SELECTION_SOUP.md`)**: Construct Smith–Hazel index soups $S_j(\lambda) = \tilde{\beta}_{R,j} - \lambda \tilde{\beta}_{L,j}$ and benchmark against uniform 50/50 weight averaging.
 
 ---
 
-## 3. Repository Map & Documentation
+## 2. Key Verified Findings (Post-Review Rigor Baseline)
 
-| Path | Purpose |
+> **Canonical Reference:** [`docs/REVIEW_RESPONSE.md`](docs/REVIEW_RESPONSE.md) and [`paper/qll_arxiv.pdf`](paper/qll_arxiv.pdf) supersede pre-review numbers in [`REPORT.md`](REPORT.md).
+
+* **Shallow Layers Are Conserved (`CKA > 0.999`):** After stripping token-0 massive activations (`clean_lambda = 10.61` vs `raw_lambda = 17.6`), `clean_cka_to_base_shallow > 0.999` across every arm (`A1`–`A5`).
+* **Reciprocal Transplantation Refutes Causal Linkage Drag:**
+  * **`Qwen2.5-0.5B` Pure GRPO (`A0×A2`, L2/L3 MLPs, 3 seeds):** Reverting L2+L3 MLPs (**Rescue**) removes **45–60%** of pretraining LM-loss increase with **no loss of task accuracy** (`0.273–0.287` vs `0.253–0.297` child); transplanting them alone (**Transfer**) yields minimal task gain (`0.096–0.102` vs `0.078` base).
+  * **SFT-then-GRPO (`A1×A3_final`, L21 MLP):** Reverting one MLP (`locus 44`) removes **~78%** of LM-loss increase while keeping accuracy intact (`0.367` vs `0.370`); transferring it reproduces ~60% of forgetting with **zero** accuracy gain (`0.287`).
+  * **Neuron-Aligned Subdivision (`mosaics_l2l3_aligned.parquet`):** Forgetting concentrates in specific neuron chunks, notably **L2 Chunk 1 (`[608:1216]`)** ($r = +0.7950$ KL, $+0.6255$ LM loss, $-0.4926$ reward).
+* **Behavioral Honesty vs. Probe Baselines (`Track 2`):** Conflicting RL collapses SFT honesty (`63.5% → 0.0%`, `100%` fabrication) and maps to **Layer 13** (`LOD ≈ 4.85`), separate from L1–L3 forgetting—but raw numeric-input shortcuts already reach `AUROC = 0.761` vs Layer-15 `0.821`, so strong internal preservation claims are tempered.
+* **Cross-Architecture Scaling & Null Check (`Gemma-2-2B`, `Qwen2.5-1.5B`, `SmolLM2-1.7B`):**
+  * **`Qwen2.5-1.5B`:** KL localizes to L2–L3 MLPs (`kl` CV $R^2 = 0.892$; L2 `LOD = 16.77`).
+  * **`Gemma-2-2B` (`2.6B`):** Forgetting/KL shifts to mid-depth **Layers 12–14** (`kl` CV $R^2 = 0.728$); Rescue removes ~17% of LM-loss increase and ~25.5% of KL drift while retaining `96.6%` of accuracy.
+  * **`SmolLM2-1.7B` (Null Check):** Failed GRPO produces `0` QTLs (`lm_loss` CV $R^2 = -0.047$), confirming no false positives.
+* **Selection-Theory Model Soups Beat Uniform 50/50 Souping ($n=384$ held-out):**
+  * **`Qwen2.5-0.5B A1×A3`:** QLL Selection ($\lambda=1.0$) reaches **`0.4307` acc / `2.4992` loss** vs. Uniform **`0.3549 / 2.5003`** (`+0.0758` accuracy, reverting `16/50` memory loci).
+  * **`Qwen2.5-1.5B`:** **`0.4307 / 2.2162`** vs. Uniform `0.4099 / 2.2163`.
+  * **`Gemma-2-2B`:** **`0.3477`** accuracy ($\lambda=0.25$) vs. Uniform `0.3299`, and `4.8175` LM loss ($\lambda=2.0$) below `parent_a` (`4.8187`).
+
+![Reciprocal Transplantation](results/figures/fig12_reciprocal_transplant.png)
+![Selection-Theory Model Soups](results/figures/fig14_selection_soups.png)
+
+---
+
+## 3. Repository Map & Manuscripts
+
+| Path | Contents |
 | :--- | :--- |
-| **[`REPORT.md`](REPORT.md)** | **Full publication-grade white paper** covering Track 1, Track 2, Tests 1–3, and embedded figures (`fig1`–`fig11`) |
-| [`docs/METHODS.md`](docs/METHODS.md) | Mathematical formulations (CKA, $M_{\text{eff}}$, QTL LOD, Churchill–Doerge, untied Qwen2 mosaics) & script inventory |
-| [`docs/PROTOCOL.md`](docs/PROTOCOL.md) | Founding experimental protocol & acceptance gates |
-| [`DECISIONS.md`](DECISIONS.md) | Gate evaluations, cross refinements, and engineering logs |
-| [`STATUS.md`](STATUS.md) | Phase & gate execution tracker (all phases P0–P6 complete) |
-| `train/` | `sft.py` (`style A/B/R`) and `grpo.py` (with `--conflict-honesty` & verified sample dumping) |
-| `mosaic/` | `qwen2_mosaic.py` (`ensure_untied_for_mosaic`, `26`/`50`/`410` loci), `build.py` (i.i.d. + crossover RIL), `verify.py`, `phenotype.py`, `phenotype_val.py` |
-| `metrics/` | `eval_checkpoint.py`, `eval_cka_clean.py`, `eval_strategy.py`, `probe_val.py`, `cka.py`, `autocorr.py`, `meff.py`, `probes.py`, `kl.py`, `weights.py` |
-| `analysis/` | `qtl.py` (whole-layer `depth_share_test`, all-pairs epistasis), `extra_approaches.py`, `weight_overlap.py`, `pretrain_ld.py`, `plots.py`, `plots_extra.py` |
-| `results/` | Verified parquets, JSON summaries, and publication figures (`results/figures/*.png`) |
+| [`paper/qll_arxiv.pdf`](paper/qll_arxiv.pdf) · [`paper/qll_biorxiv.pdf`](paper/qll_biorxiv.pdf) | Preprint manuscripts (arXiv & bioRxiv formatting + LaTeX sources) |
+| [`paper/qll_substack.md`](paper/qll_substack.md) · [`paper/qll_hacker_news.md`](paper/qll_hacker_news.md) | Long-form Substack essay and Hacker News technical post |
+| [`docs/REVIEW_RESPONSE.md`](docs/REVIEW_RESPONSE.md) | External review statistical fixes, LOAO/LOSO CV, and causal caveats |
+| [`docs/PLATO_KEY_AND_SELECTION_SOUP.md`](docs/PLATO_KEY_AND_SELECTION_SOUP.md) | Smith–Hazel selection soups and cross-architecture scaling |
+| [`REPORT.md`](REPORT.md) · [`docs/METHODS.md`](docs/METHODS.md) | Original Track 1/2 report and mathematical derivations |
+| `train/` · `mosaic/` · `metrics/` · `analysis/` | Training (`sft.py`, `grpo.py`), recombination/transplantation, CKA/probes/KL, Freedman–Lane QTL |
+| `results/` | Verified parquets, JSON summaries, and all 14 figures (`results/figures/`) |
 
 ---
 
-## 4. Verified Findings (Phases P0–P6 Complete)
-
-See **[`REPORT.md`](REPORT.md)** for the full multi-approach analysis and all 11 figures. Key verified results:
-
-* **Shallow Layers Are Not Wiped (`H0` Supported, `H1 Mechanistic` Rejected):** Even after stripping token-0 outlier massive activations (`Test 1`, `clean_lambda = 10.61` vs `raw_lambda = 17.6`), `clean_cka_to_base_shallow > 0.999` across every arm (`A1`–`A5`) and early linear probes vary by `< 0.0003`.
-* **Linkage Drag in `A0xA2` vs. Deep Shift in `A1xA3_final`:** In pure GRPO (`A0xA2`, `2,304` mosaics), **Layer 2 & Layer 3 MLPs** (`L6`/`L8`, `L51`/`L68`) co-localize `reward` (`LOD 9.8–16.5`), `lm_loss` (`LOD 20.2–38.6`), and `kl` (`LOD 11.7–16.7`), with cross-seed `G-head` Jaccard = `0.522` (`lm_loss`, `p = 0.001`) and `0.518` (`kl`, `p = 0.001`). In `A1xA3_final` (`768` mosaics), the primary forgetting hotspot shifts to **Layer 21 (`L44`/`L374`, `lm_loss LOD 117.0–128.3`)**.
-* **Adjacent-Layer Epistasis (`Test 2`) & Crossover RIL (`Test 3`):** In `A0xA2 G-layer`, two-locus `reward` interaction LOD peaks at adjacent layers (`d=1` mean `0.581` / max `6.178`, `d=2` max `5.386` vs `d>=3` flat), and Markov haplotype blocks (`crossover_rate=0.15`) boost `reward` QTL detections from `3` to `12` (`R² 0.265 -> 0.376`).
-* **Behavioral "Shallow Values" (`Track 2`, Kokotajlo & Erdil 2026):** Conflicting RL (`A3_val_conflict`) wipes `A1_val` honesty (`63.5% -> 0.0%`, `100%` fabrication) while leaving internal solvability `capacity_acc` intact (`0.77–0.82` across layers `14–24`), rotating only the deep readout (`transfer_acc`, layers `19–22`). Value adherence maps to **Layer 13 (`L28`, `LOD = 4.85`)**, separate from shallow `L1–3` forgetting.
-* **KL Law (`H2` Supported):** `kl_to_base` alone explains `R² = 0.892` of forgetting (`M0`), rising to `R² = 0.949` with `weight_frac_changed` (`M1`); early CKA (`F_p = 0.692`) and early `M_eff` (`F_p = 0.082`) add no significant variance.
-
-![Track 1 QTL Linkage Drag](results/figures/fig5_qtl_lod_A0xA2_G-block_lm_loss.png)
-![Tests 1-3 Clean CKA, Epistasis Distance, and Crossover RIL](results/figures/fig10_tests_1_2_3.png)
-![Track 2 Behavioral Shallow Values](results/figures/fig11_track2_shallow_values.png)
-
----
-
-## 5. Reproducibility Quickstart
+## 4. Reproducibility Quickstart
 
 ```bash
-# 1. Generate cd3_easy dataset & held-out Pile probe set
+# 1. Generate synthetic Countdown datasets & held-out Pile probe set
 python data/cd3_easy_run.py
 python data/probe_set.py
 
 # 2. Verify mosaic weight swapping (Gate G0/G4)
 python mosaic/verify.py --pa-path Qwen/Qwen2.5-0.5B --pb-path results/arms/A2_s2/checkpoint-300 --n-mosaics 32
 
-# 3. Run QTL mapping & complementary analyses once mosaics.parquet is assembled
+# 3. Run Freedman-Lane QTL scans & complementary analyses
 python analysis/qtl.py --input results/mosaics.parquet --out-dir results --num-layers 24 --num-heads 14 --num-kv-heads 2 --model-type qwen2 --n-perm 1000 --seed 42
 python analysis/extra_approaches.py --metrics results/metrics.parquet --mosaics results/mosaics.parquet --qtl results/qtl.parquet --out-json results/extra_approaches.json
 python analysis/plots.py --results-dir results
-python analysis/plots_extra.py --results-dir results
+```
+
+---
+
+## 5. Limitations
+
+- **Task & Scale Scope:** Experiments cover synthetic Countdown arithmetic/honesty tasks across `0.5B–2.6B` models (`Qwen2.5-0.5B`, `Qwen2.5-1.5B`, `SmolLM2-1.7B`, `Gemma-2-2B`); frontier scale and open-ended RLHF remain future work.
+- **Common Ancestry Requirement:** Weight recombination requires checkpoints sharing a common pretraining initialization (bi-parental cross assumption).
+
+---
+
+## 6. License & Attribution
+
+- **Code** (`train/`, `mosaic/`, `metrics/`, `analysis/`, `data/`, `configs/`): **Apache License 2.0** ([`LICENSE`](LICENSE), [`NOTICE`](NOTICE)).
+- **Manuscripts, Figures & Results** (`paper/`, `docs/`, `results/`, `REPORT.md`): **Creative Commons Attribution 4.0 International (CC BY 4.0)** ([`LICENSE-CC-BY-4.0.md`](LICENSE-CC-BY-4.0.md)).
+
+If you build on this code, methodology, or results, please retain the attribution notice and cite [`CITATION.cff`](CITATION.cff):
+
+```bibtex
+@misc{galic2026qll,
+  title  = {QLL: Quantitative Language Loci for Causal Dissection of Reinforcement Learning Fine-Tuning},
+  author = {Galic, Vlatko},
+  year   = {2026},
+  url    = {https://github.com/vlattko/qll}
+}
 ```
