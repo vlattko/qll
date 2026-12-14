@@ -2,10 +2,10 @@
 
 Files prepared for submission to **AI** (MDPI, `https://www.mdpi.com/journal/ai`):
 
-- `main.tex`: Main manuscript using the official `\documentclass[ai,article,submit,oneauthor]{Definitions/mdpi}` template structure.
-- `references.bib`: Verified BibTeX bibliography formatted for `Definitions/mdpi` (all 30 references verified for authors, titles, venues/journals, years, DOIs/arXiv IDs).
-- `supplementary.tex`: Supplementary Tables S1–S3 and Figures S1–S5.
-- `cover_letter.md` / `cover_letter.tex`: Submission cover letter including scope statement, prior-submission confirmation, single-author statement, and MDPI AI disclosure.
+- `main.docx` (and LaTeX source `main.tex`): Main manuscript formatted for single-author submission (`Vlatko Galic`), including embedded figures, academic tables, full CRediT roles, data availability, MDPI AI acknowledgment, and 31 sequentially numbered verified references.
+- `supplementary.docx` (and `supplementary.tex`): Supplementary Tables S1–S3 and embedded Figures S1–S5.
+- `cover_letter.docx` (and `cover_letter.md` / `cover_letter.tex`): Editorial Board cover letter including scope, originality confirmation, single-author statement, and MDPI AI disclosure.
+- `references.bib` and `build_docx.py`: Verified BibTeX bibliography and reproducible `.docx` generator script.
 
 ## Compiling Locally or on Overleaf
 
