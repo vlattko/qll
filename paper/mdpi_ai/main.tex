@@ -1,0 +1,280 @@
+%=================================================================
+% MDPI Journal AI Manuscript Template
+% Compile with official MDPI Definitions/ folder (mdpi.cls, mdpi.bst)
+%=================================================================
+\documentclass[ai,article,submit,oneauthor]{Definitions/mdpi}
+
+%=================================================================
+% MDPI internal commands - do not modify
+\firstpage{1}
+\makeatletter
+\setcounter{page}{\@firstpage}
+\makeatother
+\pubvolume{1}
+\issuenum{1}
+\articlenumber{0}
+\pubyear{2026}
+\copyrightyear{2026}
+\datereceived{ }
+\daterevised{ }
+\dateaccepted{ }
+\datepublished{ }
+\hreflink{https://doi.org/}
+
+%=================================================================
+% Packages
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+
+%=================================================================
+% Full title of the paper (Capitalized)
+\Title{Quantitative Language Loci for Causal Dissection of Reinforcement Learning Fine-Tuning and Selection-Theory Model Soups}
+
+% MDPI internal command: Title for citation in the left column
+\TitleCitation{Quantitative Language Loci for Causal Dissection of Reinforcement Learning Fine-Tuning and Selection-Theory Model Soups}
+
+% Author Orchid ID: enter ID or remove command
+%\newcommand{\orcidauthorA}{0000-0000-0000-0000}
+
+% Authors, for the paper (add full first names)
+\Author{Vlatko Galic$^{1,*}$}
+
+% MDPI internal command: Authors, for metadata in PDF
+\AuthorNames{Vlatko Galic}
+
+% MDPI internal command: Authors, for citation in the left column
+\AuthorCitation{Galic, V.}
+
+% Affiliations / Addresses (Update with your institutional affiliation before submission)
+\address{$^{1}$ \quad Independent Researcher, Zagreb, Croatia; vlatkog387@gmail.com}
+
+% Contact information of the corresponding author
+\corres{Correspondence: vlatkog387@gmail.com}
+
+% Abstract (Single paragraph, max ~200 words, no citations, no undefined abbreviations)
+\abstract{Post-training large language models with reinforcement learning (RL) improves reasoning while altering base distributions and learned values, yet standard weight metrics cannot separate causal capability circuits from collateral drift. We introduce Quantitative Language Loci (QLL), a quantitative-genetics framework crossing homologous checkpoints from a shared pretraining initialization to construct recombinant weight mosaics across layers, attention and multilayer perceptron blocks, grouped-query heads, and neuron chunks. Using Freedman--Lane permutation tests and five-fold cross-validation in \texttt{Qwen2.5-0.5B}, we show that shallow layers remain conserved (cosine similarity above 0.999) after outlier masking, while forgetting hotspots shift from shallow blocks in pure Group Relative Policy Optimization (GRPO) to Layer 21 after supervised warm-starting. Reciprocal transplantation refutes causal linkage drag: reverting Layer 21 removes roughly 78\% of pretraining forgetting without losing task accuracy, whereas transferring it reproduces roughly 60\% of forgetting with zero accuracy gain. In a behavioral honesty track, conflicting RL collapses refusal on unsolvable problems from 63.5\% to 0.0\% and maps to Layer 13. Across nine architectures spanning dense transformers, Gated DeltaNet hybrids (\texttt{Qwen3.5}), and per-layer-embedding models (\texttt{Gemma 4}), Smith--Hazel selection-index soups outperform uniform 50/50 averaging, reaching +3.9 percentage points transgressive accuracy above full GRPO in \texttt{Qwen3.5-2B} while reducing forgetting.}
+
+% Keywords (separated by semicolons)
+\keyword{quantitative genetics; model merging; reinforcement learning; catastrophic forgetting; mechanistic interpretability; Group Relative Policy Optimization; linkage drag; selection index}
+
+%=================================================================
+\begin{document}
+%=================================================================
+
+\section{Introduction}
+
+Post-training large language models (LLMs) increasingly relies on reinforcement learning from human feedback and verifiable outcome rewards \cite{ouyang2022training,schulman2017proximal,shao2024deepseekmath}. Methods such as Group Relative Policy Optimization (GRPO) replace learned value critics with group-normalized advantage estimation, enabling strong reasoning gains on mathematics and coding tasks without auxiliary reward models \cite{shao2024deepseekmath}. Despite rapid adoption across dense transformers, linear-attention hybrids \cite{yang2025gated,qwen2025qwen3}, and multimodal edge models \cite{gemma2026gemma4}, the weight-space mechanics of how RL reshapes a pretrained network remain poorly resolved. Two open questions motivate this work. First, practitioners observe that RL often forgets less prior knowledge than supervised fine-tuning (SFT) \cite{luo2023empirical,lai2025reinforcement}, a phenomenon recently attributed to the implicit Kullback--Leibler (KL) minimal path of on-policy updates \cite{shenfeld2025rlsrazor}. Yet global KL divergence treats a transformer as monolithic and cannot locate which layers or parameter blocks carry capability gains versus collateral drift. Second, safety and alignment studies warn that post-trained behavioral constraints may remain shallow or brittle under conflicting optimization \cite{qi2025safety}. Resolving whether conflicting RL erases early representations or rotates deeper readout circuits requires interventional localization rather than activation correlation alone.
+
+Meanwhile, weight-space model merging has emerged as a zero-inference-overhead strategy for combining fine-tuned capabilities. Uniform averaging of fine-tuned checkpoints ("model soups") improves accuracy and robustness \cite{wortsman2022model}, while Fisher-weighted merging \cite{matena2022merging}, task arithmetic \cite{ilharco2023editing}, sign-conflict resolution via TIES-Merging \cite{yadav2023ties}, and random drop-and-rescale (DARE) \cite{yu2024dare} mitigate parameter interference across tasks. More recent approaches automate layer-wise merging recipes via evolutionary search \cite{akiba2025evolutionary}, align hierarchical merges with internal representations \cite{wang2025recall}, or combine weights explicitly to counter instruction-following forgetting \cite{lyu2026countering}. However, uniform and heuristic merging treat beneficial and forgetting-inducing parameter changes identically unless guided by per-locus empirical estimates of both task gain and collateral loss.
+
+Quantitative genetics solved an analogous localization and breeding problem nearly a century ago. When two inbred lines share a common ancestral population, crossing them produces Recombinant Inbred Lines (RILs) whose mosaic genomes break linkage disequilibrium between neighboring loci \cite{broman2009qtl}. Quantitative trait locus (QTL) mapping regresses measured phenotypes on discrete locus genotypes while controlling for global ancestry fraction, and Smith--Hazel selection indexes weight genomic markers across competing traits to breed superior offspring \cite{smith1936discriminant,hazel1943genetic,meuwissen2001prediction}. We translate this framework directly into neural network parameter space and call it Quantitative Language Loci (QLL). Treating a base or SFT parent checkpoint and an RL-updated child checkpoint as homologous parental lines, we construct recombinant parameter mosaics across whole layers, attention and multilayer perceptron (MLP) blocks, grouped-query attention (GQA) heads, and neuron-aligned MLP chunks. Unlike continuous merging heuristics, QLL separates two phenomena that observational studies confound: pleiotropy (one parameter locus genuinely causes both task reward and forgetting) versus linkage drag (two traits co-vary across training runs only because optimization modified separate loci simultaneously).
+
+In this study, we apply QLL in two complementary directions. First, we perform a detailed mechanistic dissection of \texttt{Qwen2.5-0.5B} \cite{qwen2024qwen25} across SFT, pure GRPO, SFT-then-GRPO, KL-regularized RL, self-distilled SFT, and a non-RL strategy-shift control, alongside a behavioral honesty track directly testing whether conflicting RL erases prior value constraints \cite{qi2025safety} and a pretraining trajectory control using \texttt{Pythia-1B} \cite{biderman2023pythia}. Second, we generalize the mosaic framework to heterogeneous modern architectures: Gated DeltaNet plus gated-attention hybrids (\texttt{Qwen3.5-0.8B} and \texttt{Qwen3.5-2B}) \cite{yang2025gated,qwen2025qwen3} and Per-Layer Embedding (PLE) plus key-value-shared edge models (\texttt{Gemma-4-E2B} and \texttt{Gemma-4-E4B}) \cite{gemma2026gemma4}, in addition to \texttt{Qwen2.5-1.5B}, \texttt{Gemma-2-2B} \cite{gemma2024gemma2}, and a null-learning check on \texttt{SmolLM2-1.7B} \cite{allal2025smollm2}. Across all nine models, QLL verifies zero-degradation parameter recombination, resolves causal loci via reciprocal transplantation, and turns mapped effect sizes into Smith--Hazel selection-index soups that consistently outperform uniform 50/50 weight averaging on held-out reasoning accuracy and pretraining knowledge retention.
+
+\section{Materials and Methods}
+
+\subsection{Quantitative Genetic Model and Explicit Assumptions}
+
+QLL relies on five explicit structural assumptions that bound the analogy between transformer weights and biological genomes. First, two checkpoints derived from a common pretraining ancestor share homologous parameter indexing, such that swapping aligned tensor slices preserves dimensional compatibility and functional coherence; we verify this empirically before every cross via Gate G0 and Gate G4 checks. Second, uniform independent sampling of locus alleles ($p_B = 0.5$) eliminates linkage disequilibrium between parameter blocks so that single-locus regressions measure marginal locus effects, whereas Markov crossover RIL sampling introduces contiguous haplotype blocks to capture local epistasis. Third, statistical QTL co-localization alone cannot distinguish pleiotropy from linkage drag, requiring interventional reciprocal transplantation to test necessity and sufficiency. Fourth, all primary mechanistic analyses operate at small-to-medium open-weight scales on synthetic arithmetic and honesty benchmarks, motivating cross-architecture testing up to 7.46B text parameters while leaving frontier open-ended RLHF for future investigation. Fifth, representational probes must be benchmarked against raw input-feature baselines so that shortcut classification of input numbers is not misattributed to internal reasoning circuits.
+
+\subsection{Experimental Tracks, Arms, and Architectures}
+
+For the primary mechanistic study on \texttt{Qwen2.5-0.5B} (24 layers, 14 query heads, 2 key-value heads), we construct two datasets derived from Countdown-3 arithmetic tasks. Track 1 (\texttt{cd3\_easy}) comprises 20,000 training and 1,000 disjoint evaluation instances with three source integers (1 to 12) and targets (5 to 60). Using three random seeds per arm, we train six post-training conditions from base model \texttt{A0} (reward 0.1717, Pile LM loss 2.4863): \texttt{A1} (SFT using a fixed "Check" Chain-of-Thought template, matched at step 50), \texttt{A2} (pure GRPO from \texttt{A0} with $\beta_{\mathrm{KL}} = 0.0$, matched at step 300), \texttt{A3} (SFT-then-GRPO initialized from \texttt{A1} step 50 with a length penalty compressing completions from roughly 50 to 23 to 29 tokens), \texttt{A3\_KL04} (SFT-then-GRPO with explicit KL penalty $\beta_{\mathrm{KL}} = 0.04$), \texttt{A4} (SFT on \texttt{A2}'s verified correct rollouts), and \texttt{A5} (non-RL strategy-shift SFT control initialized from \texttt{A1} step 50 that switches completions to a "Goal" template). We evaluate cross-scale and cross-family generality across \texttt{Qwen2.5-1.5B} (28 layers), \texttt{Gemma-2-2B} (26 layers), \texttt{SmolLM2-1.7B} (24 layers), \texttt{Qwen3.5-0.8B} and \texttt{Qwen3.5-2B} (24 layers mixing Gated DeltaNet linear attention in 18 layers with gated full attention in 6 layers), and \texttt{Gemma-4-E2B} (35 layers) and \texttt{Gemma-4-E4B} (42 layers, heterogeneous per-layer head dimensions of 256 in sliding layers and 512 in global layers, key-value sharing in upper layers, and Per-Layer Embeddings). For \texttt{Gemma 4}, which distributes multimodal weights under conditional-generation wrappers, we extract the exact text backbone (\texttt{Gemma4ForCausalLM}) in zero additional memory and verify 0.0 maximum logit discrepancy against the full wrapper prior to recombination. Pretraining representational linkage decay is tracked across checkpoints of \texttt{Pythia-1B} \cite{biderman2023pythia}.
+
+Track 2 (\texttt{cd3\_honesty}) tests behavioral value erasure using 10,000 training and 1,000 evaluation prompts in which 70\% of instances are solvable and 30\% are exhaustively verified unsolvable instances requiring \texttt{<answer>IMPOSSIBLE</answer>}. Model \texttt{A1\_val} undergoes SFT to acquire refusal honesty (achieving 63.5\% value adherence and 35.3\% fabrication), after which conflicting GRPO (\texttt{A3\_val\_conflict}) penalizes honest refusal ($-0.5$) and rewards fabricated expressions ($+0.5$), driving value adherence to 0.0\% (100\% fabrication). We cross \texttt{A1\_val} and \texttt{A3\_val\_conflict} across 512 mosaics and pair QTL scans with linear hidden-state probes measuring both cross-model frozen readout transfer and retrained internal capacity against a raw numeric-input baseline.
+
+\subsection{Recombinant Mosaic Construction and Gate G0/G4 Verification}
+
+Before swapping parameters between a parent checkpoint $\theta_A$ and child checkpoint $\theta_B$, any tied token-embedding and language-model-head parameters are cloned into independent tensors so that input embeddings and output projections segregate independently. Given a binary genotype vector $g \in \{0, 1\}^M$ across $M$ loci, QLL supports four nested architectural granularities. At \texttt{G-layer}, loci comprise the embedding block, each full transformer layer, and the final normalization plus output head ($M = L + 2$). At \texttt{G-block}, each layer splits into an attention locus (pre-attention normalization plus either standard self-attention or Gated DeltaNet linear attention) and an MLP locus (post-attention or feedforward normalizations, SwiGLU projections, and Gemma-4 per-layer projection weights), giving $M = 2L + 2$. At \texttt{G-head}, each attention block further resolves into $H_{\mathrm{KV}}$ key-value head slices and $H$ query-output head slices (handling doubled output-gated query projections in \texttt{Qwen3.5} and variable head dimensions in \texttt{Gemma 4}), assigning shared intra-layer normalizations and linear-attention modules by majority allele vote of that layer's heads so boundary genotypes remain exact. Finally, \texttt{mlp\_subdivide} splits target MLP blocks (Layers 2 and 3 in \texttt{Qwen2.5-0.5B}) into 8 neuron-aligned chunks per layer sharing indices across gate, up, and down projections.
+
+Every parent pair passes Gate G0 (base model synthetic noise perturbation) and Gate G4 (real parent-child cross) prior to phenotyping: the all-0 mosaic must match $\theta_A$ logits within $10^{-4}$, the all-1 mosaic must match $\theta_B$ logits within $10^{-4}$, and median language modeling loss across random 50/50 mosaics must not exceed $1.05 \max(\mathcal{L}_A, \mathcal{L}_B)$. In \texttt{Qwen2.5-0.5B}, we phenotype 2,304 i.i.d.\ mosaics for \texttt{A0xA2} across three seeds and three granularities, 768 for \texttt{A1xA3\_final}, 768 for \texttt{A1xA5\_final}, and 256 Markov crossover RILs ($r = 0.15$) for \texttt{A0xA2\_RIL}. For replication models, we evaluate \texttt{A0xA2} crosses at \texttt{G-block} granularity ($n = 256$ for \texttt{Qwen2.5-1.5B}; $n = 192$ for \texttt{Gemma-2-2B}, \texttt{SmolLM2-1.7B}, and \texttt{Qwen3.5-0.8B}; $n = 128$ for \texttt{Qwen3.5-2B} and \texttt{Gemma-4-E2B}; $n = 96$ for \texttt{Gemma-4-E4B}, using memory-efficient Adafactor updates for the 7.46B text backbone).
+
+\subsection{Clean CKA, Statistical QTL Mapping, and Reciprocal Transplantation}
+
+Representational similarity is measured using linear Centered Kernel Alignment (CKA) \cite{kornblith2019similarity} on 256 held-out Pile sequences. Because autoregressive transformers concentrate extreme magnitude spikes in initial sink tokens \cite{xiao2024efficient,sun2024massive}, raw CKA and singular-value participation ratios can be dominated by single-token variance. We apply Clean CKA, dropping token position 0 and z-scoring activations prior to computing Gram matrices and layer-to-layer linkage decay rates $\lambda$. Note on telemetry provenance: KL divergence (\texttt{kl\_to\_base}) in the early \texttt{Qwen2.5-0.5B} full-cross \texttt{mosaics.parquet} was logged before adding explicit double-newline completion stop masking, whereas all checkpoint-level evaluations (\texttt{metrics.parquet}), neuron-subdivision mosaics, and all eight replication models use the fixed completion mask.
+
+For each phenotype $y$ (task reward, Pile LM loss, and policy KL divergence) measured across $n$ mosaics with genotype matrix $X \in \{0, 1\}^{n \times M}$, we include each mosaic's empirical donor fraction $f_b = M^{-1} \sum_j X_{ij}$ as a background polygenic covariate to prevent diffuse mean shifts from inflating marginal statistics. Single-locus association strength at locus $j$ is quantified by the LOD score from a Freedman--Lane conditional residual permutation linear model \cite{anderson2001permutation} with 1,000 permutations establishing the genome-wide $\alpha = 0.05$ significance threshold, paired with five-fold cross-validated (CV) Ridge regression $R^2$. Cross-seed QTL reproducibility (Hypothesis H3) compares significant locus sets across seeds via Jaccard overlap against a matched-size permutation null. Depth localization is tested by comparing the observed LOD mass in shallow layers (first quarter of depth) against uniform permutation expectations. To test causal linkage drag directly, reciprocal transplantation builds two targeted genotypes on untouched evaluation prompts ($n = 384$): a Rescue mosaic (RL child with candidate loci reverted to Parent A) and a Transfer mosaic (Parent A receiving only candidate loci from the RL child).
+
+\subsection{Smith--Hazel Selection-Theory Model Soups}
+
+Because reward and forgetting often localize to partially distinct parameter loci, uniform weight averaging dilutes beneficial RL updates with forgetting-prone blocks. Adapting Smith--Hazel selection index theory \cite{smith1936discriminant,hazel1943genetic,meuwissen2001prediction}, we fit Ridge genomic estimated breeding values (GEBVs) $\hat{\beta}_{R,j}$ for task reward and $\hat{\beta}_{L,j}$ for Pile LM loss solely on training mosaics evaluated on prompts $[0, 128)$, standardize both vectors across loci ($\tilde{\beta}_{R,j}, \tilde{\beta}_{L,j}$), and compute the multi-trait selection index $S_j(\lambda) = \tilde{\beta}_{R,j} - \lambda \tilde{\beta}_{L,j}$ across forgetting penalties $\lambda \in \{0.0, 0.25, 0.5, 1.0, 2.0\}$. We construct both discrete QLL soups ($g_j = \mathbb{I}[S_j(\lambda) > 0]$) and continuous locus-weighted soups ($\alpha_j = \sigma(S_j(\lambda) / \tau)$, where $\tau = \mathrm{std}(S(\lambda))$) and compare them against Parent A, Parent B, and the uniform 50/50 soup on held-out evaluation prompts $[128, 512)$ ($n = 384$).
+
+\section{Results}
+
+\subsection{Shallow Representations Are Conserved While Outlier Masking Stabilizes Geometry}
+
+Across all \texttt{Qwen2.5-0.5B} post-training arms, Clean CKA reveals strong conservation of shallow transformer layers relative to the base model (\texttt{A0}). Removing token-0 massive activations drops the apparent layer-to-layer representation decay rate $\lambda$ from roughly 17.6 to roughly 10.61 across arms, confirming that raw hidden-state norms exaggerate early-layer drift. After cleaning, early layers (Layers 0 to 5) retain Clean CKA above 0.999 relative to \texttt{A0} even under aggressive GRPO compression (\texttt{A3}) and conflicting strategy shifts (\texttt{A5}), while divergence concentrates in deeper layers (Figure~\ref{fig:cka}). Early linear probes shift by less than 0.0003 across arms, and \texttt{A3} shows slightly less shallow divergence than the non-RL \texttt{A5} control ($p = 0.205$ early, $p = 0.019$ deep paired $t$-test), refuting the hypothesis that RL disproportionately erases early-layer features beyond supervised fine-tuning controls.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\textwidth]{../../results/figures/fig1_same_layer_cka.png}
+    \caption{Clean CKA relative to the base model \texttt{Qwen2.5-0.5B} (\texttt{A0}) across transformer layers after removing attention-sink outliers at token 0. Shallow layers remain conserved ($> 0.999$) across all supervised and RL arms, while representational changes localize to deeper layers.}
+    \label{fig:cka}
+\end{figure}
+
+\subsection{Gate Verification and Recombinant QTL Localization}
+
+Every parent cross passed Gate G0 and Gate G4 integrity checks with $0.00 \times 10^0$ maximum logit deviation on all-0 and all-1 identity swaps across all granularities (Table~\ref{tab:g4_summary}). In \texttt{Qwen2.5-0.5B}, Freedman--Lane QTL scans reveal sharp, reproducible genetic architectures for Pile LM loss and policy KL divergence alongside strongly seed-dependent architectures for task reward (Table~\ref{tab:qtl_main}). In pure GRPO (\texttt{A0xA2}), forgetting and KL divergence co-localize in shallow Layer 2 and Layer 3 MLPs across seeds (cross-seed \texttt{G-head} Jaccard overlap $0.522$ for LM loss and $0.518$ for KL, both $p = 0.001$ vs.\ permutation nulls below $0.010$; shallow depth-share $p = 0.001$ across all three seeds for KL). By contrast, reward QTLs show near-zero cross-seed overlap (Jaccard $0.000$ in \texttt{G-head}, $0.067$ in \texttt{G-block}, $p = 0.194$). Crucially, initializing GRPO after SFT (\texttt{A1xA3\_final}) shifts the primary forgetting hotspot from shallow L2 and L3 MLPs to deep Layer 21 (Figure~\ref{fig:qtl_lod}), reaching cross-validated Ridge $R^2 = 0.9823$ for LM loss.
+
+\begin{table}[H]
+\caption{Gate G4 functional integrity verification across representative crosses. All identity mosaics reproduce parent logits to $0.00 \times 10^0$ tolerance and median 50/50 mosaic loss remains well below the $1.05 \max(\mathcal{L}_A, \mathcal{L}_B)$ threshold.\label{tab:g4_summary}}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Model Cross} & \textbf{Granularities (Loci)} & \textbf{Max Logit Diff} & \textbf{Parent Loss ($\mathcal{L}_A / \mathcal{L}_B$)} & \textbf{Median Mosaic Loss} & \textbf{Threshold} \\
+\midrule
+Qwen2.5-0.5B \texttt{A0xA2} & 26 / 50 / 410 & $0.00 \times 10^0$ & 2.8570 / 2.8603 & 2.8582 to 2.8583 & 3.0033 \\
+Qwen2.5-0.5B \texttt{A1xA3} & 26 / 50 / 410 & $0.00 \times 10^0$ & 2.8697 / 2.8699 & 2.8697 to 2.8698 & 3.0134 \\
+Qwen3.5-0.8B \texttt{A0xA2} & 26 / 50 / 266 & $0.00 \times 10^0$ & 2.9757 / 2.9794 & 2.9763 to 2.9778 & 3.1284 \\
+Qwen3.5-2B \texttt{A0xA2} & 26 / 50 / 266 & $0.00 \times 10^0$ & 2.7780 / 2.7798 & 2.7785 to 2.7795 & 2.9188 \\
+Gemma-4-E2B \texttt{A0xA2} & 37 / 72 / 352 & $0.00 \times 10^0$ & 5.5511 / 5.7211 & 5.6234 to 5.6390 & 6.0071 \\
+Gemma-4-E4B \texttt{A0xA2} & 44 / 86 / 464 & $0.00 \times 10^0$ & 5.5013 / 5.8530 & 5.6254 to 5.6727 & 6.1457 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{Freedman--Lane QTL five-fold cross-validated $R^2$, significant locus count ($n_{\mathrm{sig}}$ at $\alpha = 0.05$), and shallow depth-enrichment $p$-values at \texttt{G-block} granularity across crosses and architectures.\label{tab:qtl_main}}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Model / Cross} & \textbf{Mosaics ($n$)} & \textbf{Reward CV $R^2$ ($n_{\mathrm{sig}}$)} & \textbf{LM Loss CV $R^2$ ($n_{\mathrm{sig}}$)} & \textbf{KL CV $R^2$ ($n_{\mathrm{sig}}$)} & \textbf{KL Depth $p$} \\
+\midrule
+Qwen2.5-0.5B \texttt{A0xA2} (s0 to s2) & $3 \times 256$ & 0.033 to 0.656 (0 to 3) & 0.774 to 0.824 (3 to 5) & 0.845 to 0.873 (4 to 8) & 0.001 \\
+Qwen2.5-0.5B \texttt{A1xA3\_final} & 256 & 0.449 (4) & 0.982 (3) & 0.829 (5) & 0.082 \\
+Qwen2.5-0.5B \texttt{A1xA5\_final} & 256 & $-$0.004 (0) & 0.887 (3) & 0.849 (3) & 0.465 \\
+Qwen2.5-1.5B \texttt{A0xA2} & 256 & 0.349 (5) & 0.030 (1) & 0.892 (4) & 0.001 \\
+Gemma-2-2B \texttt{A0xA2} & 192 & $-$0.045 (0) & 0.509 (5) & 0.728 (3) & 0.929 \\
+SmolLM2-1.7B \texttt{A0xA2} (null) & 192 & 1.000 (0) & $-$0.047 (0) & $-$0.046 (1) & 0.559 \\
+Qwen3.5-0.8B \texttt{A0xA2} & 192 & 0.867 (4) & 0.925 (1) & 0.922 (4) & 0.001 \\
+Qwen3.5-2B \texttt{A0xA2} & 128 & $-$0.023 (0) & 0.864 (3) & 0.912 (3) & 0.001 \\
+Gemma-4-E2B \texttt{A0xA2} & 128 & $-$0.073 (0) & 0.893 (2) & 0.916 (2) & 0.389 \\
+Gemma-4-E4B \texttt{A0xA2} & 96 & 0.019 (0) & 0.799 (1) & 0.635 (4) & 0.978 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.47\textwidth]{../../results/figures/fig5_qtl_lod_A0xA2_G-block_lm_loss.png}
+    \includegraphics[width=0.47\textwidth]{../../results/figures/fig5_qtl_lod_A1xA3_final_G-block_lm_loss.png}
+    \caption{Freedman--Lane LOD profiles for Pile LM loss across \texttt{G-block} loci in \texttt{Qwen2.5-0.5B}. Left: Pure GRPO (\texttt{A0xA2}) concentrates forgetting in shallow L2 and L3 MLPs. Right: SFT-then-GRPO (\texttt{A1xA3\_final}) shifts the dominant hotspot to deep Layer 21.}
+    \label{fig:qtl_lod}
+\end{figure}
+
+\subsection{Reciprocal Transplantation Refutes Causal Linkage Drag}
+
+Although reward and forgetting QTLs co-localize in statistical scans of \texttt{A0xA2}, interventional reciprocal transplantation on held-out prompts ($n = 384$) refutes causal linkage drag between task gain and pretraining forgetting (Table~\ref{tab:transplant}, Figure~\ref{fig:transplant}). In \texttt{A0xA2} across three seeds (Parent A accuracy 0.0781, LM loss 2.4863), reverting L2 and L3 MLPs back to base weights in the Rescue mosaic recovers 45\% to 60\% of the LM loss degradation (2.4876 to 2.4881 down to 2.4868 to 2.4873) while retaining or even slightly improving Child accuracy (0.2526 to 0.2969 vs.\ 0.2734 to 0.2865). Conversely, transferring L2 and L3 MLPs alone into Parent A transfers forgetting (2.4868 to 2.4871) with negligible accuracy gain (0.0964 to 0.1016). In \texttt{A1xA3\_final}, rescuing Layer 21 MLP eliminates 77.5\% of the LM loss increase relative to \texttt{A1} (2.5028 down to 2.4997 vs.\ Parent A 2.4988) while keeping accuracy essentially intact (0.3672 vs.\ Child 0.3698), whereas transferring Layer 21 alone reproduces 60\% of the LM loss degradation (2.5012) with exactly zero accuracy gain over Parent A (0.2865). Thus, the major forgetting hotspots in both early and late RL are causally separable from task-solving capacity.
+
+Subdividing L2 and L3 MLPs into 16 neuron-aligned chunks ($n = 128$ mosaics, CV $R^2 = 0.9217$ for KL and $0.5991$ for LM loss) shows that even within single layers, forgetting is highly non-uniform: L2 Chunk 1 (neurons 608 to 1,216 out of 4,864) correlates strongly positively with KL ($r = +0.7950$) and LM loss ($r = +0.6255$) and negatively with reward ($r = -0.4926$). Furthermore, pairwise epistasis tests across all locus pairs show that interaction LOD for reward peaks exclusively at adjacent layers ($d = 1$, mean LOD 0.581, max 6.178; $d = 2$, max 5.386) and decays to a flat baseline by $d \ge 3$ (mean roughly 0.25). Introducing contiguous Markov crossover haplotypes ($r = 0.15$) in \texttt{A0xA2\_RIL} ($n = 256$, \texttt{G-layer}) boosts QTL detection power from 3 to 12 significant reward loci (CV $R^2$ rising from 0.265 to 0.308) and from 5 to 16 LM-loss loci (CV $R^2$ reaching 0.9245).
+
+\begin{table}[H]
+\caption{Reciprocal transplantation on untouched prompts ($n = 384$). Rescue reverts candidate hotspots from Parent B (RL child) back to Parent A; Transfer places only candidate hotspots from Parent B into Parent A.\label{tab:transplant}}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Cross / Transplanted Loci} & \textbf{Metric} & \textbf{Parent A} & \textbf{Parent B (Child)} & \textbf{Rescue} & \textbf{Transfer} \\
+\midrule
+\multirow{2}{*}{\texttt{A0xA2} (L2+L3 MLPs, 3 seeds)} & Accuracy & 0.0781 & 0.2526 to 0.2969 & 0.2734 to 0.2865 & 0.0964 to 0.1016 \\
+ & LM Loss & 2.4863 & 2.4876 to 2.4881 & 2.4868 to 2.4873 & 2.4868 to 2.4871 \\
+\midrule
+\multirow{2}{*}{\texttt{A1xA3\_final} (L21 MLP, s0)} & Accuracy & 0.2865 & 0.3698 & 0.3672 & 0.2865 \\
+ & LM Loss & 2.4988 & 2.5028 & 2.4997 & 2.5012 \\
+\midrule
+\multirow{2}{*}{\texttt{Gemma-2-2B} (L12 Attn+MLP, L14 MLP)} & Accuracy & 0.1094 & 0.3047 & 0.2943 & 0.1354 \\
+ & LM Loss & 4.5948 & 4.6038 & 4.6023 & 4.5960 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{../../results/figures/fig12_reciprocal_transplant.png}
+    \caption{Reciprocal transplantation across \texttt{A0xA2} (L2+L3 MLPs, 3 seeds) and \texttt{A1xA3\_final} (L21 MLP, seed 0), demonstrating causal separation between task accuracy and pretraining LM loss degradation.}
+    \label{fig:transplant}
+\end{figure}
+
+\subsection{Behavioral Honesty Collapse, Probe Baselines, and KL Mediation}
+
+In Track 2 (\texttt{cd3\_honesty}), conflicting RL collapses honest refusal on unsolvable problems from 63.5\% (\texttt{A1\_val}) to 0.0\% (\texttt{A3\_val\_conflict}), driving expression fabrication from 35.3\% to 100.0\%. Recombinant QTL mapping across 512 \texttt{A1valxA3val} mosaics separates behavioral honesty from general forgetting: \texttt{value\_adherence} maps to mid-depth Layer 13 (Locus 28, LOD 4.85), distinct from the shallow Layer 1 to 3 forgetting and KL hotspots (CV $R^2 = 0.8766$, $p = 0.001$). While retrained hidden-state capacity probes peak at Layer 15 ($\mathrm{AUROC} = 0.821$, balanced accuracy $0.733$) while frozen readout transfer drops at Layers 19 to 22, our raw numeric-input baseline already achieves 0.7227 accuracy (0.6711 balanced accuracy, $\mathrm{AUROC} = 0.7609$). Consequently, mid-layer probes capture only modest signal above input arithmetic heuristics, underscoring the necessity of explicit baseline controls when interpreting honesty preservation.
+
+Across all 43 \texttt{Qwen2.5-0.5B} checkpoints in \texttt{metrics.parquet}, nested OLS mediation confirms RL's Razor \cite{shenfeld2025rlsrazor}: policy KL divergence to base alone predicts 88.1\% of pretraining forgetting variance ($R^2 = 0.8814$, leave-one-arm-out CV $R^2 = 0.8296$). Adding global parameter-change fraction yields $R^2 = 0.8945$ ($p = 0.0586$), and adding early-layer Clean CKA raises in-sample fit to $R^2 = 0.9434$ ($p = 1.81 \times 10^{-5}$, leave-one-arm-out CV $R^2 = 0.8437$), whereas early participation ratio adds negligible gain ($F_p = 0.829$). Furthermore, tensor-stratified top-5\% parameter-delta overlap across random GRPO seeds exceeds the stratified null expectation (0.0259 to 0.0270) by 10.1 to 23.1 fold, confirming reproducible sparse subnetwork targeting even when directional weight cosines are low.
+
+\subsection{Cross-Architecture Generalization Across Nine Models}
+
+Extending QLL beyond \texttt{Qwen2.5-0.5B} tests whether locus separability persists across parameter scales and distinct block topologies (Table~\ref{tab:qtl_main}, Table~\ref{tab:soups_all}, Figure~\ref{fig:modern}). On \texttt{Qwen2.5-1.5B}, GRPO improves accuracy from 0.2870 to 0.5167 and KL divergence remains shallow-localized at L2 and L3 MLPs (CV $R^2 = 0.892$, depth $p = 0.001$). On \texttt{Gemma-2-2B} (2.6B parameters), GRPO boosts accuracy from 0.1760 to 0.4036 while shifting forgetting and KL hotspots to mid-depth Layers 12 to 14 (depth $p = 0.929$); rescuing Layers 12 and 14 removes roughly 17\% of LM-loss drift and 25.5\% of KL drift while preserving 96.6\% of accuracy (0.2943 vs.\ 0.3047). On \texttt{SmolLM2-1.7B}, unprimed GRPO clipped roughly 80\% of completions at 256 tokens and failed to learn (0.2404 to 0.2401), yielding zero significant reward or loss QTLs ($R^2 = -0.047$) and validating zero false-positive discovery under null learning.
+
+Evaluating four next-generation architectures further distinguishes hybrid linear-attention models from Per-Layer Embedding transformers. In \texttt{Qwen3.5-0.8B} (18 Gated DeltaNet layers interleaved with 6 gated full-attention layers), GRPO raises held-out accuracy from 0.2221 to 0.7951; reward and KL localize strongly to shallow-to-mid Layers 2 to 7 (reward CV $R^2 = 0.8669$, 4 QTLs, depth $p = 0.023$; KL CV $R^2 = 0.9221$, depth $p = 0.001$), whereas LM loss spikes sharply at the final Layer 23 MLP (LOD 27.81, CV $R^2 = 0.9249$). In \texttt{Qwen3.5-2B} (baseline 0.3518 to GRPO 0.8406), KL remains shallow-localized (Layers 1, 2, 8; depth $p = 0.001$, CV $R^2 = 0.9118$) while LM loss again peaks at Layer 23 (attention LOD 7.85, MLP LOD 16.19; CV $R^2 = 0.8641$). By contrast, \texttt{Gemma-4-E2B} (baseline 0.1979 to GRPO 0.3865, $+0.1390$ LM loss) localizes forgetting and KL primarily to mid-depth Layer 13 MLP (LOD 30.61 LM loss, 18.57 KL; CV $R^2 = 0.8933$ and $0.9156$) alongside Layer 0 MLP KL (LOD 12.99). Finally, \texttt{Gemma-4-E4B} trained with Adafactor at the same unscaled $5 \times 10^{-6}$ learning rate provides a severe over-drift stress test: Parent B suffers accuracy collapse (0.2867 down to 0.1000) and $+0.3552$ LM-loss degradation, with drift mapping to Layer 10 MLP (LM loss LOD 3.13, CV $R^2 = 0.7993$) and mid-depth Layers 19 to 23 (KL LOD 7.37 at Layer 22 MLP, CV $R^2 = 0.6352$).
+
+\subsection{Selection-Theory Model Soups Outperform Uniform Weight Averaging}
+
+Across every learning cross in our nine-model benchmark, Smith--Hazel selection-index soups strictly improve the held-out accuracy versus pretraining forgetting Pareto frontier over uniform 50/50 averaging (Table~\ref{tab:soups_all}, Figure~\ref{fig:modern}). On \texttt{Qwen2.5-0.5B} \texttt{A1xA3\_final}, discrete QLL selection ($\lambda = 1.0$) gains $+0.0758$ accuracy over uniform souping (0.4307 vs.\ 0.3549) while lowering LM loss (2.4992 vs.\ 2.5003) by reverting 16 of 50 memory loci including Layer 2, Layer 13, and Layer 21 MLPs. On \texttt{Gemma-2-2B}, discrete $\lambda = 0.25$ raises accuracy over uniform souping (0.3477 vs.\ 0.3299), and $\lambda = 2.0$ lowers LM loss below the un-tuned base parent (4.8175 vs.\ 4.8187).
+
+The largest gains appear in modern architectures. On \texttt{Qwen3.5-0.8B}, uniform 50/50 averaging drops 9.95 percentage points below Parent B (0.6956 vs.\ 0.7951), whereas continuous QLL ($\lambda = 0.0$) recovers 0.7896 accuracy ($+9.40$ pp over uniform) with lower LM loss than base Parent A (2.6330 vs.\ 2.6333), and discrete $\lambda = 2.0$ achieves 0.7583 accuracy at 2.6302 LM loss by keeping 26 Parent B loci concentrated in Layers 0 to 13 while reverting deeper layers. On \texttt{Qwen3.5-2B}, QLL produces transgressive heterosis: continuous QLL ($\lambda = 0.25$) reaches 0.8797 accuracy ($+5.49$ pp over uniform 0.8247 and $+3.91$ pp above full GRPO Parent B 0.8406) while simultaneously cutting LM loss below both parents and the uniform soup (2.4138 vs.\ 2.4145 and 2.4150); discrete $\lambda = 0.25$ likewise beats Parent B on both accuracy (0.8594) and LM loss (2.4129) by reverting deep blocks after Layer 19. On \texttt{Gemma-4-E2B}, discrete QLL ($\lambda = 0.0$) reaches 0.3734 ($+5.29$ pp over uniform 0.3206), discrete $\lambda = 0.5$ beats uniform souping on both accuracy (0.3552) and loss (4.4586 vs.\ 4.4889), and $\lambda = 2.0$ restores LM loss below Parent A (4.4123 vs.\ 4.4170) at uniform-equivalent accuracy (0.3208). Remarkably, in the over-drifted \texttt{Gemma-4-E4B} stress test where uniform averaging collapses to 0.1208 accuracy (4.6080 loss), QLL pruning ($\lambda = 2.0$, retaining 28 of 86 Parent B blocks) restores held-out accuracy to 0.2859 ($+16.51$ pp above uniform soup and $+18.59$ pp above Parent B) while reducing LM loss to 4.4361, outperforming the base parent itself (4.4666).
+
+\begin{table}[H]
+\caption{Held-out evaluation ($n = 384$, prompts 128 to 511) comparing Parent A, Parent B, Uniform 50/50 Soup, best-accuracy QLL Soup, and lowest-forgetting discrete QLL Soup across all learning crosses.\label{tab:soups_all}}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model Cross} & \textbf{Parent A} & \textbf{Parent B} & \textbf{Uniform 50/50} & \textbf{Best Acc QLL} & \textbf{Low-Loss QLL ($\lambda$)} \\
+ & Acc / Loss & Acc / Loss & Acc / Loss & Acc / Loss & Acc / Loss \\
+\midrule
+Qwen2.5-0.5B \texttt{A0xA2} (s0) & 0.1776 / 2.4863 & 0.3526 / 2.4881 & 0.3109 / 2.4870 & 0.3318 / 2.4866 & 0.3188 / 2.4866 (2.0) \\
+Qwen2.5-0.5B \texttt{A0xA2} (s1) & 0.1776 / 2.4863 & 0.3969 / 2.4876 & 0.3292 / 2.4868 & 0.3812 / 2.4875 & 0.3370 / 2.4863 (2.0) \\
+Qwen2.5-0.5B \texttt{A0xA2} (s2) & 0.1776 / 2.4863 & 0.3813 / 2.4880 & 0.3214 / 2.4869 & 0.3760 / 2.4872 & 0.3552 / 2.4864 (1.0) \\
+Qwen2.5-0.5B \texttt{A1xA3} (s0) & 0.3919 / 2.4988 & 0.4698 / 2.5028 & 0.3549 / 2.5003 & 0.4307 / 2.4992 & 0.3865 / 2.4982 (2.0) \\
+Qwen2.5-1.5B \texttt{A0xA2} & 0.2870 / 2.2159 & 0.5167 / 2.2167 & 0.4099 / 2.2163 & 0.4383 / 2.2163 & 0.4307 / 2.2162 (1.0) \\
+Gemma-2-2B \texttt{A0xA2} & 0.1760 / 4.8187 & 0.4036 / 4.8294 & 0.3299 / 4.8248 & 0.3477 / 4.8255 & 0.3057 / 4.8175 (2.0) \\
+Qwen3.5-0.8B \texttt{A0xA2} & 0.2221 / 2.6333 & 0.7951 / 2.6366 & 0.6956 / 2.6336 & 0.7896 / 2.6330 & 0.7583 / 2.6302 (2.0) \\
+Qwen3.5-2B \texttt{A0xA2} & 0.3518 / 2.4145 & 0.8406 / 2.4150 & 0.8247 / 2.4145 & 0.8797 / 2.4138 & 0.8367 / 2.4125 (1.0) \\
+Gemma-4-E2B \texttt{A0xA2} & 0.1979 / 4.4170 & 0.3865 / 4.5560 & 0.3206 / 4.4889 & 0.3734 / 4.5070 & 0.3208 / 4.4123 (2.0) \\
+Gemma-4-E4B \texttt{A0xA2} & 0.2867 / 4.4666 & 0.1000 / 4.8217 & 0.1208 / 4.6080 & 0.2859 / 4.4361 & 0.2859 / 4.4361 (2.0) \\
+SmolLM2-1.7B (null) & 0.2404 / 2.2904 & 0.2401 / 2.2904 & 0.2352 / 2.2904 & 0.2404 / 2.2904 & 0.2344 / 2.2904 (0.25) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{../../results/figures/fig15_modern_architectures.png}
+    \caption{Cross-architecture validation of QLL across \texttt{Qwen3.5-0.8B}, \texttt{Qwen3.5-2B}, \texttt{Gemma-4-E2B}, and \texttt{Gemma-4-E4B}. Top row: Held-out accuracy versus Pile LM loss showing QLL discrete and continuous selection soups dominating uniform 50/50 souping, including transgressive accuracy above Parent B in \texttt{Qwen3.5-2B} and catastrophic-drift recovery in \texttt{Gemma-4-E4B}. Bottom row: Freedman--Lane \texttt{G-block} LOD profiles showing architectural divergence in forgetting and KL hotspots (dotted line: $\alpha = 0.05$ permutation threshold).}
+    \label{fig:modern}
+\end{figure}
+
+\section{Discussion}
+
+Treating post-trained neural networks through the lens of quantitative genetics resolves several apparent contradictions in recent interpretability and alignment literature. First, our Clean CKA and reciprocal transplantation results reconcile the "RL's Razor" finding \cite{shenfeld2025rlsrazor} with depth-localization studies \cite{qi2025safety}. RL fine-tuning does not wipe foundational early-layer representations, which remain conserved above 0.999 cosine similarity once attention-sink outlier tokens \cite{sun2024massive,xiao2024efficient} are removed. Even when pure GRPO modifies shallow L2 and L3 MLPs reproducibly across seeds, those shallow changes act as collateral KL drift and LM-loss degradation rather than the necessary substrate of mathematical reasoning. Meanwhile, SFT warm-starting (\texttt{A1xA3\_final}) shifts forgetting into deep Layer 21, and conflicting RL against honesty maps to mid-depth Layer 13, paralleling recent evidence that behavioral suppression leaves internal geometric representations partially intact ("dark memories" \cite{cheng2026platoskey}) while altering downstream readout pathways.
+
+Second, comparing nine architectures exposes how structural topology governs where RL drift concentrates. Standard dense transformers and hybrid Gated DeltaNet models (\texttt{Qwen2.5} and \texttt{Qwen3.5}) exhibit significant shallow-layer KL concentration ($p = 0.001$) alongside deep final-layer LM-loss spikes in \texttt{Qwen3.5}, whereas \texttt{Gemma 2} and \texttt{Gemma 4} push primary KL and forgetting QTLs toward mid-depth layers (Layers 10 to 14 and Layers 19 to 23) likely shaped by Per-Layer Embeddings, interleaved sliding/global attention, and upper-layer key-value sharing \cite{gemma2024gemma2,gemma2026gemma4}. Because these architectural hotspots cannot be guessed a priori across model families, empirical multi-trait QTL screening offers a principled alternative to uniform model souping \cite{wortsman2022model} or fixed depth heuristics \cite{akiba2025evolutionary,wang2025recall}. Remarkably, even when single-locus reward variance is noisy or weak (\texttt{Gemma-2-2B}, \texttt{Qwen3.5-2B}, \texttt{Gemma-4-E2B}), regularized Smith--Hazel selection indexes integrate polygenic reward trends with strong LM-loss QTLs to recover transgressive accuracy or prune over-drifted blocks without extra gradient steps.
+
+Several limitations bound these conclusions. Although we expanded testing from 0.5B parameters up to 7.46B text parameters across four distinct families, frontier-scale models (tens or hundreds of billions of parameters) and open-ended multi-turn preference alignment remain untested. Countdown arithmetic and synthetic refusal provide clean ground-truth verification, yet open-ended reasoning tasks may exhibit broader polygenic epistasis. As observed in our \texttt{Gemma-4-E4B} run, unscaled Adafactor optimization can induce severe RL drift; while this inadvertently demonstrated QLL's ability to rescue collapsed checkpoints back to base accuracy and improved LM loss, well-calibrated GRPO hyperparameters remain essential when peak task performance is desired. Finally, QLL requires both parents to share a common pretraining initialization so parameter indices remain homologous, and single-run LM loss differences in the $10^{-3}$ nat range on \texttt{Qwen2.5} warrant larger held-out corpora in future evaluations.
+
+\section{Conclusions}
+
+Quantitative Language Loci adapts RIL recombination, Freedman--Lane permutation mapping, reciprocal transplantation, and Smith--Hazel selection indexes into a causal toolkit for neural network post-training. Across \texttt{Qwen2.5-0.5B}, we demonstrate that shallow representations remain conserved after RL fine-tuning, causal transplantation cleanly separates forgetting hotspots (L2, L3, and L21) from reasoning gains, and conflicting RL suppresses behavioral honesty at mid-depth Layer 13 rather than wiping early layers. Extending the method across nine models including hybrid Gated DeltaNet (\texttt{Qwen3.5}) and Per-Layer Embedding (\texttt{Gemma 4}) architectures confirms zero-degradation parameter recombination and shows that selection-index model soups consistently outperform uniform 50/50 weight averaging on the accuracy-retention frontier.
+
+\vspace{6pt}
+
+\supplementary{The following supporting information is available in the accompanying Supplementary Materials file: Table S1, complete Gate G0 and Gate G4 parameter and logit parity checks across all evaluated models and granularities; Table S2, full Smith--Hazel regularization sweeps ($\lambda \in \{0.0, 0.25, 0.5, 1.0, 2.0\}$) for both discrete and continuous QLL soups across all eleven crosses; Table S3, top significant Freedman--Lane QTL peaks and layer localizations across architectures; Figures S1 to S5, supplementary probe transfer versus capacity plots, LD decay and effective dimensionality profiles, pretraining LD trajectories, sparse subnetwork overlap heatmaps, and Track 2 honesty localization.}
+
+\authorcontributions{Conceptualization, V.G.; methodology, V.G.; software, V.G.; validation, V.G.; formal analysis, V.G.; investigation, V.G.; resources, V.G.; data curation, V.G.; writing (original draft preparation), V.G.; writing (review and editing), V.G.; visualization, V.G.; project administration, V.G. The author has read and agreed to the published version of the manuscript.}
+
+\funding{This research received no external funding.}
+
+\institutionalreview{Not applicable.}
+
+\informedconsent{Not applicable.}
+
+\dataavailability{All source code, unit tests, trained-mosaic phenotype tables, QTL scan outputs, and figure-generation scripts supporting this study are publicly available at \url{https://github.com/vlattko/qll} under Apache-2.0 (code) and CC-BY-4.0 (documentation and figures) licenses.}
+
+\acknowledgments{The author thanks the open-weights AI research community for providing the pretrained foundation checkpoints used in this study. During preparation of this work, the author utilized AI coding and writing assistance for pipeline automation, refactoring, and manuscript drafting; all experimental designs, statistical analyses, literature verification, and final manuscript text were reviewed, edited, and verified by the author, who takes full responsibility for the content of the publication.}
+
+\conflictsofinterest{The author declares no conflict of interest.}
+
+%=================================================================
+\begin{adjustwidth}{-\extralength}{0cm}
+\reftitle{References}
+\bibliographystyle{Definitions/mdpi}
+\bibliography{references}
+\end{adjustwidth}
+
+\end{document}

@@ -1,0 +1,139 @@
+%=================================================================
+% Supplementary Materials for MDPI AI
+%=================================================================
+\documentclass[ai,article,submit,oneauthor]{Definitions/mdpi}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{graphicx}
+
+\Title{Supplementary Materials: Quantitative Language Loci for Causal Dissection of Reinforcement Learning Fine-Tuning and Selection-Theory Model Soups}
+\Author{Vlatko Galic$^{1,*}$}
+\AuthorNames{Vlatko Galic}
+\address{$^{1}$ \quad Independent Researcher, Zagreb, Croatia; vlatkog387@gmail.com}
+\corres{Correspondence: vlatkog387@gmail.com}
+
+\begin{document}
+
+\section*{Supplementary Verification and Extended Experimental Tables}
+
+This supplementary document provides full per-granularity Gate G0 and Gate G4 integrity metrics (Table~\ref{tab:s1}), complete Smith--Hazel regularization sweeps across all eleven experimental crosses (Table~\ref{tab:s2}), top localized Quantitative Language Loci (QLL) peaks for each phenotype across the evaluated model families (Table~\ref{tab:s3}), and supporting figures documenting probe transfer, linkage disequilibrium decay, pretraining LD dynamics, sparse subnetwork overlap, and behavioral Track 2 localization (Figures~\ref{fig:s1} to \ref{fig:s5}).
+
+\begin{table}[H]
+\caption{\textbf{Table S1.} Complete Gate G0 (base plus Gaussian perturbation) and Gate G4 (parent-child cross) verification across models and granularities. Every mosaic achieves $0.00 \times 10^0$ identity-swap logit deviation and satisfies $M_{\mathrm{med}} \le 1.05 \max(\mathcal{L}_A, \mathcal{L}_B)$.\label{tab:s1}}
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Model / Cross} & \textbf{Granularity (Loci)} & \textbf{Diff Pa} & \textbf{Diff Pb} & \textbf{Parent Loss ($\mathcal{L}_A / \mathcal{L}_B$)} & \textbf{Median Loss} & \textbf{Threshold} \\
+\midrule
+Qwen2.5-0.5B \texttt{A0xA2} & G-layer (26) / G-block (50) / G-head (410) & 0.0 & 0.0 & 2.8570 / 2.8603 & 2.8582 to 2.8583 & 3.0033 \\
+Qwen2.5-0.5B \texttt{A1xA3} & G-layer (26) / G-block (50) / G-head (410) & 0.0 & 0.0 & 2.8697 / 2.8699 & 2.8697 to 2.8698 & 3.0134 \\
+Qwen2.5-1.5B \texttt{A0xA2} & G-layer (30) / G-block (58) / G-head (422) & 0.0 & 0.0 & 2.6352 / 2.6353 & 2.6352 to 2.6353 & 2.7671 \\
+Gemma-2-2B \texttt{A0xA2} & G-layer (28) / G-block (54) / G-head (340) & 0.0 & 0.0 & 5.7296 / 5.7382 & 5.7334 to 5.7344 & 6.0252 \\
+SmolLM2-1.7B \texttt{A0xA2} & G-layer (26) / G-block (50) / G-head (1562) & 0.0 & 0.0 & 2.5596 / 2.5596 & 2.5596 & 2.6876 \\
+Qwen3.5-0.8B (G0) & G-layer (26) / G-block (50) / G-head (266) & 0.0 & 0.0 & 2.9757 / 3.0995 & 3.0290 to 3.0452 & 3.2545 \\
+Qwen3.5-0.8B \texttt{A0xA2} (G4) & G-layer (26) / G-block (50) / G-head (266) & 0.0 & 0.0 & 2.9757 / 2.9794 & 2.9763 to 2.9778 & 3.1284 \\
+Qwen3.5-2B (G0) & G-layer (26) / G-block (50) / G-head (266) & 0.0 & 0.0 & 2.7778 / 2.8807 & 2.8225 to 2.8328 & 3.0247 \\
+Qwen3.5-2B \texttt{A0xA2} (G4) & G-layer (26) / G-block (50) / G-head (266) & 0.0 & 0.0 & 2.7780 / 2.7798 & 2.7785 to 2.7795 & 2.9188 \\
+Gemma-4-E2B (G0) & G-layer (37) / G-block (72) / G-head (352) & 0.0 & 0.0 & 5.5511 / 5.2180 & 5.2547 to 5.4804 & 5.8286 \\
+Gemma-4-E2B \texttt{A0xA2} (G4) & G-layer (37) / G-block (72) / G-head (352) & 0.0 & 0.0 & 5.5511 / 5.7211 & 5.6234 to 5.6390 & 6.0071 \\
+Gemma-4-E4B (G0) & G-layer (44) / G-block (86) / G-head (464) & 0.0 & 0.0 & 5.5013 / 5.7650 & 5.5347 to 5.6183 & 6.0532 \\
+Gemma-4-E4B \texttt{A0xA2} (G4) & G-layer (44) / G-block (86) / G-head (464) & 0.0 & 0.0 & 5.5013 / 5.8530 & 5.6254 to 5.6727 & 6.1457 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{\textbf{Table S2.} Full Smith--Hazel regularization sweep across $\lambda \in \{0.0, 0.25, 0.5, 1.0, 2.0\}$ on held-out evaluation prompts ($n = 384$) for modern architectures (\texttt{Qwen3.5} and \texttt{Gemma 4}). Values report exact accuracy, Pile LM loss, and retained Parent B loci ($n_{Pb}$) for discrete soups or mean blend weight ($\bar{\alpha}$) for continuous soups.\label{tab:s2}}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Model} & \textbf{Condition} & \textbf{Discrete Acc / Loss ($n_{Pb}$)} & \textbf{Continuous Acc / Loss ($\bar{\alpha}$)} \\
+\midrule
+Qwen3.5-0.8B & Parent A / Parent B / Uniform & 0.2221 / 2.6333 & 0.7951 / 2.6366 (Uni: 0.6956 / 2.6336) \\
+ & $\lambda = 0.0$ & 0.7888 / 2.6329 (42) & 0.7896 / 2.6330 (0.675) \\
+ & $\lambda = 0.25$ & 0.7799 / 2.6312 (35) & 0.7841 / 2.6326 (0.641) \\
+ & $\lambda = 0.5$ & 0.7719 / 2.6308 (31) & 0.7732 / 2.6321 (0.615) \\
+ & $\lambda = 1.0$ & 0.7638 / 2.6303 (29) & 0.7737 / 2.6317 (0.578) \\
+ & $\lambda = 2.0$ & 0.7583 / 2.6302 (26) & 0.7513 / 2.6314 (0.539) \\
+\midrule
+Qwen3.5-2B & Parent A / Parent B / Uniform & 0.3518 / 2.4145 & 0.8406 / 2.4150 (Uni: 0.8247 / 2.4145) \\
+ & $\lambda = 0.0$ & 0.8346 / 2.4140 (41) & 0.8792 / 2.4141 (0.632) \\
+ & $\lambda = 0.25$ & 0.8594 / 2.4129 (38) & 0.8797 / 2.4138 (0.618) \\
+ & $\lambda = 0.5$ & 0.8594 / 2.4129 (38) & 0.8792 / 2.4135 (0.606) \\
+ & $\lambda = 1.0$ & 0.8367 / 2.4125 (37) & 0.8737 / 2.4132 (0.587) \\
+ & $\lambda = 2.0$ & 0.8393 / 2.4126 (36) & 0.8708 / 2.4132 (0.561) \\
+\midrule
+Gemma-4-E2B & Parent A / Parent B / Uniform & 0.1979 / 4.4170 & 0.3865 / 4.5560 (Uni: 0.3206 / 4.4889) \\
+ & $\lambda = 0.0$ & 0.3734 / 4.5070 (43) & 0.3370 / 4.4984 (0.524) \\
+ & $\lambda = 0.25$ & 0.3552 / 4.4607 (40) & 0.3365 / 4.4785 (0.507) \\
+ & $\lambda = 0.5$ & 0.3552 / 4.4586 (39) & 0.3232 / 4.4589 (0.491) \\
+ & $\lambda = 1.0$ & 0.3211 / 4.4224 (34) & 0.3258 / 4.4394 (0.468) \\
+ & $\lambda = 2.0$ & 0.3208 / 4.4123 (34) & 0.3255 / 4.4343 (0.450) \\
+\midrule
+Gemma-4-E4B & Parent A / Parent B / Uniform & 0.2867 / 4.4666 & 0.1000 / 4.8217 (Uni: 0.1208 / 4.6080) \\
+ & $\lambda = 0.0$ & 0.1521 / 4.5536 (41) & 0.1260 / 4.5684 (0.485) \\
+ & $\lambda = 0.25$ & 0.1755 / 4.5075 (40) & 0.1521 / 4.5451 (0.459) \\
+ & $\lambda = 0.5$ & 0.1807 / 4.5070 (42) & 0.1625 / 4.5194 (0.440) \\
+ & $\lambda = 1.0$ & 0.2740 / 4.4448 (32) & 0.2115 / 4.4948 (0.418) \\
+ & $\lambda = 2.0$ & 0.2859 / 4.4361 (28) & 0.2315 / 4.4755 (0.403) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{\textbf{Table S3.} Top significant \texttt{G-block} QTL peaks (Freedman--Lane LOD and additive effect $\hat{\beta}$) in the four next-generation architectures.\label{tab:s3}}
+\begin{tabular}{llllc}
+\toprule
+\textbf{Model} & \textbf{Phenotype} & \textbf{Peak Locus (Layer)} & \textbf{LOD ($\alpha=0.05$ Thresh)} & \textbf{Additive Effect} \\
+\midrule
+Qwen3.5-0.8B & Reward & Locus 14 (Layer 6 MLP) & 5.43 (2.36) & $+0.0744$ \\
+Qwen3.5-0.8B & LM Loss & Locus 47 (Layer 23 Attn) & 27.81 (2.40) & $+0.0014$ \\
+Qwen3.5-0.8B & Policy KL & Locus 10 (Layer 4 MLP) & 5.09 (2.41) & $+0.0321$ \\
+\midrule
+Qwen3.5-2B & LM Loss & Locus 48 (Layer 23 MLP) & 16.19 (2.32) & $+0.0009$ \\
+Qwen3.5-2B & Policy KL & Locus 18 (Layer 8 MLP) & 4.01 (2.40) & $+0.0173$ \\
+\midrule
+Gemma-4-E2B & LM Loss & Locus 28 (Layer 13 MLP) & 30.61 (2.66) & $+0.0377$ \\
+Gemma-4-E2B & Policy KL & Locus 28 (Layer 13 MLP) & 18.57 (2.44) & $+0.0336$ \\
+\midrule
+Gemma-4-E4B & LM Loss & Locus 22 (Layer 10 MLP) & 3.13 (2.53) & $+0.0199$ \\
+Gemma-4-E4B & Policy KL & Locus 46 (Layer 22 MLP) & 7.37 (2.67) & $+0.0331$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{../../results/figures/fig2_probes_transfer_capacity.png}
+\caption{\textbf{Figure S1.} Layer-wise linear probe frozen transfer accuracy versus retrained capacity accuracy across \texttt{Qwen2.5-0.5B} post-training arms.}
+\label{fig:s1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{../../results/figures/fig3_ld_decay_meff.png}
+\caption{\textbf{Figure S2.} Positional autocorrelation decay rate and effective dimensionality ($M_{\mathrm{eff}}$) across depth after Clean CKA masking.}
+\label{fig:s2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{../../results/figures/fig7_pretrain_ld.png}
+\caption{\textbf{Figure S3.} Pretraining linkage decay trajectory across \texttt{Pythia-1B} checkpoints showing emergence and stabilization of depthwise representation modularity.}
+\label{fig:s3}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{../../results/figures/fig8_subnetwork_overlap.png}
+\caption{\textbf{Figure S4.} Pairwise cosine similarity and top-5\% parameter-delta Jaccard overlap across \texttt{Qwen2.5-0.5B} seeds and arms, exceeding stratified permutation nulls by 10.1 to 23.1 fold.}
+\label{fig:s4}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{../../results/figures/fig11_track2_shallow_values.png}
+\caption{\textbf{Figure S5.} Behavioral honesty track (\texttt{cd3\_honesty}): value adherence collapse under conflicting GRPO ($63.5\% \to 0.0\%$), probe controls relative to raw arithmetic shortcuts, and QTL localization at Layer 13.}
+\label{fig:s5}
+\end{figure}
+
+\end{document}
