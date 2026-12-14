@@ -175,9 +175,13 @@ def ensure_untied_for_mosaic(model) -> None:
     Args:
         model: A HuggingFace Qwen2ForCausalLM model
     """
-    if hasattr(model.config, 'tie_word_embeddings') and model.config.tie_word_embeddings:
+    from mosaic.model_utils import get_text_config
+
+    cfg = get_text_config(model.config)
+    if getattr(cfg, 'tie_word_embeddings', False) and hasattr(model, 'lm_head') and hasattr(model, 'model') and hasattr(model.model, 'embed_tokens'):
         # Replace lm_head.weight with a separate untied Parameter so independent swapping doesn't alias embed_tokens
         model.lm_head.weight = torch.nn.Parameter(model.model.embed_tokens.weight.detach().clone())
+        cfg.tie_word_embeddings = False
         model.config.tie_word_embeddings = False
 
 
@@ -202,12 +206,15 @@ def build_mosaic_state_dict(
     Returns:
         New state dict with swapped weights
     """
-    # Get config parameters
-    num_layers = config.num_hidden_layers
-    num_heads = config.num_attention_heads
-    num_kv_heads = config.num_key_value_heads
-    hidden_size = config.hidden_size
-    head_dim = getattr(config, 'head_dim', None) or (hidden_size // num_heads)
+    from mosaic.model_utils import (
+        get_block_keys_for_layer,
+        get_embed_keys,
+        get_head_keys,
+        get_layer_head_dim,
+        resolve_model_dims,
+    )
+
+    num_layers, num_heads, num_kv_heads, _ = resolve_model_dims(config)
     
     # Get loci and validate genotype length
     loci = list_loci(num_layers, num_heads, num_kv_heads, granularity)
@@ -226,175 +233,126 @@ def build_mosaic_state_dict(
     out = {k: v.clone() for k, v in sd_a.items()}
     
     if granularity == 'G-layer':
-        # Handle embed locus (index 0)
-        embed_bit = locus_to_bit['embed']
-        if embed_bit == 1:
-            out['model.embed_tokens.weight'] = sd_b['model.embed_tokens.weight'].clone()
-        
-        # Handle layer loci
+        if locus_to_bit['embed'] == 1:
+            for key in get_embed_keys(sd_b):
+                out[key] = sd_b[key].clone()
+
         for i in range(num_layers):
-            layer_bit = locus_to_bit[f'layer_{i}']
-            prefix = f'model.layers.{i}.'
-            
-            if layer_bit == 1:
-                # Swap all parameters for this layer from B
+            if locus_to_bit[f'layer_{i}'] == 1:
+                prefix = f'model.layers.{i}.'
                 for key in sd_b:
                     if key.startswith(prefix):
                         out[key] = sd_b[key].clone()
-        
-        # Handle head locus (last)
-        head_bit = locus_to_bit['head']
-        if head_bit == 1:
-            out['model.norm.weight'] = sd_b['model.norm.weight'].clone()
-            if 'lm_head.weight' in sd_b:
-                out['lm_head.weight'] = sd_b['lm_head.weight'].clone()
-    
+
+        if locus_to_bit['head'] == 1:
+            for key in get_head_keys(sd_b):
+                out[key] = sd_b[key].clone()
+
     elif granularity == 'G-block':
-        # Handle embed locus (index 0)
-        embed_bit = locus_to_bit['embed']
-        if embed_bit == 1:
-            out['model.embed_tokens.weight'] = sd_b['model.embed_tokens.weight'].clone()
-        
-        # Handle attn and mlp loci for each layer
+        if locus_to_bit['embed'] == 1:
+            for key in get_embed_keys(sd_b):
+                out[key] = sd_b[key].clone()
+
         for i in range(num_layers):
-            attn_bit = locus_to_bit[f'attn_{i}']
-            mlp_bit = locus_to_bit[f'mlp_{i}']
-            
-            prefix_attn = f'model.layers.{i}.input_layernorm.'
-            prefix_self_attn = f'model.layers.{i}.self_attn.'
-            prefix_post_attn = f'model.layers.{i}.post_attention_layernorm.'
-            prefix_pre_ff = f'model.layers.{i}.pre_feedforward_layernorm.'
-            prefix_post_ff = f'model.layers.{i}.post_feedforward_layernorm.'
-            prefix_mlp = f'model.layers.{i}.mlp.'
-            has_ff_norms = any(k.startswith(prefix_pre_ff) for k in sd_b)
+            attn_keys, mlp_keys = get_block_keys_for_layer(sd_b, i)
+            if locus_to_bit[f'attn_{i}'] == 1:
+                for key in attn_keys:
+                    out[key] = sd_b[key].clone()
+            if locus_to_bit[f'mlp_{i}'] == 1:
+                for key in mlp_keys:
+                    out[key] = sd_b[key].clone()
 
-            # Attention block: input_layernorm + self_attn.* (+ post_attention_layernorm in Gemma-2)
-            if attn_bit == 1:
-                for key in sd_b:
-                    if key.startswith(prefix_attn) or key.startswith(prefix_self_attn) or (has_ff_norms and key.startswith(prefix_post_attn)):
-                        out[key] = sd_b[key].clone()
+        if locus_to_bit['head'] == 1:
+            for key in get_head_keys(sd_b):
+                out[key] = sd_b[key].clone()
 
-            # MLP block: (post_attention_layernorm if Qwen2/Llama else pre/post_feedforward_layernorm) + mlp.*
-            if mlp_bit == 1:
-                for key in sd_b:
-                    if key.startswith(prefix_mlp) or (not has_ff_norms and key.startswith(prefix_post_attn)) or key.startswith(prefix_pre_ff) or key.startswith(prefix_post_ff):
-                        out[key] = sd_b[key].clone()
-        
-        # Handle head locus (last)
-        head_bit = locus_to_bit['head']
-        if head_bit == 1:
-            out['model.norm.weight'] = sd_b['model.norm.weight'].clone()
-            if 'lm_head.weight' in sd_b:
-                out['lm_head.weight'] = sd_b['lm_head.weight'].clone()
-    
     elif granularity == 'G-head':
-        # Handle embed locus (index 0)
-        embed_bit = locus_to_bit['embed']
-        if embed_bit == 1:
-            out['model.embed_tokens.weight'] = sd_b['model.embed_tokens.weight'].clone()
-        
-        # For each layer, handle kv heads, attention heads, and mlp
+        if locus_to_bit['embed'] == 1:
+            for key in get_embed_keys(sd_b):
+                out[key] = sd_b[key].clone()
+
         for i in range(num_layers):
             prefix = f'model.layers.{i}.'
-            
-            # Collect bits for this layer's attention components to determine input_layernorm
+            fallback_head_dim = get_layer_head_dim(config, i, num_heads)
             attn_bits_for_layer = []
-            
-            # Handle KV head loci: slice k_proj and v_proj rows
+
+            key_k = f'{prefix}self_attn.k_proj.weight'
+            key_v = f'{prefix}self_attn.v_proj.weight'
+            key_k_bias = f'{prefix}self_attn.k_proj.bias'
+            key_v_bias = f'{prefix}self_attn.v_proj.bias'
+            kv_stride = (sd_b[key_k].shape[0] // num_kv_heads) if key_k in sd_b else fallback_head_dim
+
             for g in range(num_kv_heads):
                 kv_bit = locus_to_bit[f'kv_{i}_{g}']
                 attn_bits_for_layer.append(kv_bit)
-                
-                row_start = g * head_dim
-                row_end = (g + 1) * head_dim
-                
-                # k_proj.weight: shape (KV * head_dim, D), slice rows
-                key_k = f'{prefix}self_attn.k_proj.weight'
-                if kv_bit == 1 and key_k in sd_b:
-                    out[key_k][row_start:row_end, :] = sd_b[key_k][row_start:row_end, :].clone()
-                
-                # k_proj.bias if exists
-                key_k_bias = f'{prefix}self_attn.k_proj.bias'
-                if kv_bit == 1 and key_k_bias in sd_b:
-                    out[key_k_bias][row_start:row_end] = sd_b[key_k_bias][row_start:row_end].clone()
-                
-                # v_proj.weight: shape (KV * head_dim, D), slice rows
-                key_v = f'{prefix}self_attn.v_proj.weight'
-                if kv_bit == 1 and key_v in sd_b:
-                    out[key_v][row_start:row_end, :] = sd_b[key_v][row_start:row_end, :].clone()
-                
-                # v_proj.bias if exists
-                key_v_bias = f'{prefix}self_attn.v_proj.bias'
-                if kv_bit == 1 and key_v_bias in sd_b:
-                    out[key_v_bias][row_start:row_end] = sd_b[key_v_bias][row_start:row_end].clone()
-            
-            # Handle attention head loci: slice q_proj rows and o_proj cols
+                if kv_bit == 1:
+                    row_start = g * kv_stride
+                    row_end = (g + 1) * kv_stride
+                    if key_k in sd_b:
+                        out[key_k][row_start:row_end, :] = sd_b[key_k][row_start:row_end, :].clone()
+                    if key_k_bias in sd_b:
+                        out[key_k_bias][row_start:row_end] = sd_b[key_k_bias][row_start:row_end].clone()
+                    if key_v in sd_b:
+                        out[key_v][row_start:row_end, :] = sd_b[key_v][row_start:row_end, :].clone()
+                    if key_v_bias in sd_b:
+                        out[key_v_bias][row_start:row_end] = sd_b[key_v_bias][row_start:row_end].clone()
+
+            key_q = f'{prefix}self_attn.q_proj.weight'
+            key_q_bias = f'{prefix}self_attn.q_proj.bias'
+            key_o = f'{prefix}self_attn.o_proj.weight'
+            key_o_bias = f'{prefix}self_attn.o_proj.bias'
+            # Use tensor row stride so gated q_proj (e.g. Qwen3.5 2*H*head_dim) slices cleanly per head
+            q_stride = (sd_b[key_q].shape[0] // num_heads) if key_q in sd_b else fallback_head_dim
+            o_stride = (sd_b[key_o].shape[1] // num_heads) if key_o in sd_b else fallback_head_dim
+
             for h in range(num_heads):
                 head_bit = locus_to_bit[f'head_{i}_{h}']
                 attn_bits_for_layer.append(head_bit)
-                
-                row_start = h * head_dim
-                row_end = (h + 1) * head_dim
-                
-                # q_proj.weight: shape (H * head_dim, D), slice rows
-                key_q = f'{prefix}self_attn.q_proj.weight'
-                if head_bit == 1 and key_q in sd_b:
-                    out[key_q][row_start:row_end, :] = sd_b[key_q][row_start:row_end, :].clone()
-                
-                # q_proj.bias if exists
-                key_q_bias = f'{prefix}self_attn.q_proj.bias'
-                if head_bit == 1 and key_q_bias in sd_b:
-                    out[key_q_bias][row_start:row_end] = sd_b[key_q_bias][row_start:row_end].clone()
-                
-                # o_proj.weight: shape (D, H * head_dim), slice cols
-                key_o = f'{prefix}self_attn.o_proj.weight'
-                if head_bit == 1 and key_o in sd_b:
-                    out[key_o][:, row_start:row_end] = sd_b[key_o][:, row_start:row_end].clone()
-                
-                # o_proj.bias if exists (note: Qwen2.5 typically doesn't have this)
-                key_o_bias = f'{prefix}self_attn.o_proj.bias'
-                if head_bit == 1 and key_o_bias in sd_b:
-                    out[key_o_bias][:] = sd_b[key_o_bias][:].clone()
-            
-            # Determine input_layernorm.weight by majority vote of attention bits
-            # Tie-break: sum > count/2 means use B (bit 1), else use A (bit 0)
-            # This ensures all-0 gives A and all-1 gives B
+                if head_bit == 1:
+                    if key_q in sd_b:
+                        q_start, q_end = h * q_stride, (h + 1) * q_stride
+                        out[key_q][q_start:q_end, :] = sd_b[key_q][q_start:q_end, :].clone()
+                    if key_q_bias in sd_b:
+                        q_start, q_end = h * q_stride, (h + 1) * q_stride
+                        out[key_q_bias][q_start:q_end] = sd_b[key_q_bias][q_start:q_end].clone()
+                    if key_o in sd_b:
+                        o_start, o_end = h * o_stride, (h + 1) * o_stride
+                        out[key_o][:, o_start:o_end] = sd_b[key_o][:, o_start:o_end].clone()
+                    if key_o_bias in sd_b:
+                        out[key_o_bias][:] = sd_b[key_o_bias][:].clone()
+
             total_attn_bits = len(attn_bits_for_layer)
             sum_attn_bits = sum(attn_bits_for_layer)
-            
-            input_ln_key = f'{prefix}input_layernorm.weight'
-            if sum_attn_bits > total_attn_bits / 2:
-                # Majority is 1, use B
-                if input_ln_key in sd_b:
-                    out[input_ln_key] = sd_b[input_ln_key].clone()
-            else:
-                # Majority is 0 or tie (sum <= count/2), use A (already set from initial copy)
-                pass
-            
-            # Handle MLP locus for this layer
-            mlp_bit = locus_to_bit[f'mlp_{i}']
-            
-            prefix_post_attn = f'{prefix}post_attention_layernorm.'
-            prefix_pre_ff = f'{prefix}pre_feedforward_layernorm.'
-            prefix_post_ff = f'{prefix}post_feedforward_layernorm.'
-            prefix_mlp = f'{prefix}mlp.'
-            has_ff_norms = any(k.startswith(prefix_pre_ff) for k in sd_b)
-            if has_ff_norms and sum_attn_bits > total_attn_bits / 2:
+            attn_majority = sum_attn_bits > (total_attn_bits / 2)
+
+            if attn_majority:
+                # Assign shared norms and linear_attn tensors by layer attention-bit majority
+                for shared_key in (
+                    f'{prefix}input_layernorm.weight',
+                    f'{prefix}self_attn.q_norm.weight',
+                    f'{prefix}self_attn.k_norm.weight',
+                ):
+                    if shared_key in sd_b:
+                        out[shared_key] = sd_b[shared_key].clone()
                 for key in sd_b:
-                    if key.startswith(prefix_post_attn):
+                    if key.startswith(f'{prefix}linear_attn.'):
                         out[key] = sd_b[key].clone()
-            
-            if mlp_bit == 1:
-                for key in sd_b:
-                    if key.startswith(prefix_mlp) or (not has_ff_norms and key.startswith(prefix_post_attn)) or key.startswith(prefix_pre_ff) or key.startswith(prefix_post_ff):
-                        out[key] = sd_b[key].clone()
-        
-        # Handle head locus (last)
-        head_bit = locus_to_bit['head']
-        if head_bit == 1:
-            out['model.norm.weight'] = sd_b['model.norm.weight'].clone()
-            if 'lm_head.weight' in sd_b:
-                out['lm_head.weight'] = sd_b['lm_head.weight'].clone()
+
+            attn_keys, mlp_keys = get_block_keys_for_layer(sd_b, i)
+            if attn_majority:
+                has_ff_norms = any(k.startswith(f'{prefix}pre_feedforward_layernorm.') for k in sd_b)
+                if has_ff_norms:
+                    for key in attn_keys:
+                        if key.startswith(f'{prefix}post_attention_layernorm.'):
+                            out[key] = sd_b[key].clone()
+
+            if locus_to_bit[f'mlp_{i}'] == 1:
+                for key in mlp_keys:
+                    out[key] = sd_b[key].clone()
+
+        if locus_to_bit['head'] == 1:
+            for key in get_head_keys(sd_b):
+                out[key] = sd_b[key].clone()
     
     else:
         raise ValueError(f"Unknown granularity: {granularity}")

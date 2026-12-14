@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 from pathlib import Path
 
@@ -12,6 +13,14 @@ from sklearn.linear_model import RidgeCV
 from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 
 from mosaic.build import build_mosaic_state_dict, list_loci
+from mosaic.model_utils import (
+    get_block_keys_for_layer,
+    get_embed_keys,
+    get_head_keys,
+    load_causal_lm,
+    load_text_config,
+    resolve_model_dims,
+)
 from mosaic.phenotype import eval_greedy_reward, eval_lm_loss
 from mosaic.qwen2_mosaic import ensure_untied_for_mosaic
 
@@ -24,48 +33,29 @@ def build_locus_weighted_soup(
     config,
 ) -> dict[str, torch.Tensor]:
     """Interpolate each locus j as (1 - alpha_j) * pa + alpha_j * pb."""
-    # Reuse binary masks per locus by comparing against pa_sd / pb_sd via build_mosaic_state_dict
-    # For G-layer / G-block, each tensor belongs to exactly one locus, so we can blend per-locus cleanly.
     n_loci = len(alphas)
     out = {k: v.clone() for k, v in pa_sd.items()}
     for j, alpha in enumerate(alphas):
         if alpha <= 0.0:
             continue
-        one_hot = ["1" if idx == j else "0" for idx in range(n_loci)]
-        # Identify keys belonging to locus j by diffing one-hot mosaic vs pa_sd? Faster: compute directly for G-layer / G-block
         if granularity == "G-layer":
             if j == 0:
-                keys = ["model.embed_tokens.weight"]
+                keys = get_embed_keys(pb_sd)
             elif j == n_loci - 1:
-                keys = ["model.norm.weight", "lm_head.weight"]
+                keys = get_head_keys(pb_sd)
             else:
                 prefix = f"model.layers.{j - 1}."
                 keys = [k for k in pb_sd if k.startswith(prefix)]
         elif granularity == "G-block":
             if j == 0:
-                keys = ["model.embed_tokens.weight"]
+                keys = get_embed_keys(pb_sd)
             elif j == n_loci - 1:
-                keys = ["model.norm.weight", "lm_head.weight"]
+                keys = get_head_keys(pb_sd)
             else:
                 layer_idx = (j - 1) // 2
                 is_mlp = ((j - 1) % 2) == 1
-                prefix = f"model.layers.{layer_idx}."
-                has_ff = any(k.startswith(f"{prefix}pre_feedforward_layernorm.") for k in pb_sd)
-                if not is_mlp:
-                    keys = [
-                        k for k in pb_sd
-                        if k.startswith(f"{prefix}input_layernorm.")
-                        or k.startswith(f"{prefix}self_attn.")
-                        or (has_ff and k.startswith(f"{prefix}post_attention_layernorm."))
-                    ]
-                else:
-                    keys = [
-                        k for k in pb_sd
-                        if k.startswith(f"{prefix}mlp.")
-                        or (not has_ff and k.startswith(f"{prefix}post_attention_layernorm."))
-                        or k.startswith(f"{prefix}pre_feedforward_layernorm.")
-                        or k.startswith(f"{prefix}post_feedforward_layernorm.")
-                    ]
+                attn_keys, mlp_keys = get_block_keys_for_layer(pb_sd, layer_idx)
+                keys = mlp_keys if is_mlp else attn_keys
         else:
             raise ValueError(f"Continuous locus soup supports G-layer/G-block, got {granularity}")
 
@@ -119,13 +109,14 @@ def main() -> None:
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "left"
 
-    config = AutoConfig.from_pretrained(args.pa_path)
+    config = load_text_config(args.pa_path)
+    num_layers, num_heads, num_kv_heads, model_type = resolve_model_dims(config)
     all_loci = list_loci(
-        config.num_hidden_layers,
-        config.num_attention_heads,
+        num_layers,
+        num_heads,
         args.granularity,
-        num_kv_heads=getattr(config, "num_key_value_heads", None),
-        model_type=getattr(config, "model_type", "gpt_neox"),
+        num_kv_heads=num_kv_heads,
+        model_type=model_type,
     )
     n_loci = len(all_loci)
 
@@ -149,12 +140,13 @@ def main() -> None:
     z_loss = beta_loss / max(float(np.std(beta_loss)), 1e-12)
 
     # Load parents
-    model_pa = AutoModelForCausalLM.from_pretrained(args.pa_path, torch_dtype=torch.bfloat16).to(device).eval()
+    model_pa = load_causal_lm(args.pa_path, dtype=torch.bfloat16).to(device).eval()
     ensure_untied_for_mosaic(model_pa)
     pa_sd = {k: v.detach().cpu().clone() for k, v in model_pa.state_dict().items()}
     del model_pa
+    gc.collect()
 
-    model_pb = AutoModelForCausalLM.from_pretrained(args.pb_path, torch_dtype=torch.bfloat16).to(device).eval()
+    model_pb = load_causal_lm(args.pb_path, dtype=torch.bfloat16).to(device).eval()
     ensure_untied_for_mosaic(model_pb)
     pb_sd = {k: v.detach().cpu().clone() for k, v in model_pb.state_dict().items()}
 
@@ -186,6 +178,8 @@ def main() -> None:
     print("[selection_soup] Evaluating Uniform 50/50 Soup (Pa + Pb)...")
     uni_ab = average_state_dicts([pa_sd, pb_sd])
     results["models"]["uniform_soup_ab"] = eval_sd(model_pb, uni_ab, tokenizer, prompts_meta, pile_ids, device, args.batch_size)
+    del uni_ab
+    gc.collect()
 
     if args.extra_pb_paths.strip():
         extra_sds = [pb_sd]
@@ -193,7 +187,7 @@ def main() -> None:
             p = p.strip()
             if not p:
                 continue
-            m_ex = AutoModelForCausalLM.from_pretrained(p, torch_dtype=torch.bfloat16)
+            m_ex = load_causal_lm(p, dtype=torch.bfloat16)
             ensure_untied_for_mosaic(m_ex)
             extra_sds.append({k: v.detach().cpu().clone() for k, v in m_ex.state_dict().items()})
             del m_ex
@@ -208,6 +202,8 @@ def main() -> None:
 
         sd_disc = build_mosaic_state_dict(pa_sd, pb_sd, config=config, granularity=args.granularity, genotype=geno)
         res_d = eval_sd(model_pb, sd_disc, tokenizer, prompts_meta, pile_ids, device, args.batch_size)
+        del sd_disc
+        gc.collect()
         res_d["n_pb_loci"] = n_pb
         res_d["genotype"] = geno
         results["models"][f"qll_discrete_lam_{lam}"] = res_d
@@ -216,6 +212,8 @@ def main() -> None:
         alphas = [float(1.0 / (1.0 + np.exp(-s / tau))) for s in idx_score]
         sd_cont = build_locus_weighted_soup(pa_sd, pb_sd, alphas, args.granularity, config)
         res_c = eval_sd(model_pb, sd_cont, tokenizer, prompts_meta, pile_ids, device, args.batch_size)
+        del sd_cont
+        gc.collect()
         res_c["mean_alpha"] = float(np.mean(alphas))
         results["models"][f"qll_continuous_lam_{lam}"] = res_c
         print(f"  [lam={lam}] disc: acc={res_d['exact_acc']:.4f} loss={res_d['lm_loss']:.4f} (n_pb={n_pb}) | cont: acc={res_c['exact_acc']:.4f} loss={res_c['lm_loss']:.4f}")

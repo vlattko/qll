@@ -23,6 +23,8 @@ def parse_args():
     parser.add_argument("--save-steps", type=int, default=100)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max-length", type=int, default=512)
+    parser.add_argument("--gradient-checkpointing", action="store_true")
+    parser.add_argument("--optim", type=str, default="adamw_torch")
     return parser.parse_args()
 
 
@@ -57,9 +59,11 @@ def main():
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     
-    model = AutoModelForCausalLM.from_pretrained(
+    from mosaic.model_utils import load_causal_lm
+
+    model = load_causal_lm(
         args.model_path,
-        torch_dtype=torch.bfloat16,
+        dtype=torch.bfloat16,
     )
     
     # Load dataset from parquet
@@ -90,6 +94,8 @@ def main():
         seed=args.seed,
         max_length=args.max_length,
         bf16=True,
+        gradient_checkpointing=args.gradient_checkpointing,
+        optim=args.optim,
         report_to="none",
     )
     

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +14,7 @@ from data.countdown_gen import score_completion
 from data.modarith_gen import score_modarith
 from metrics.kl import compute_policy_kl
 from mosaic.build import build_mosaic_state_dict, list_loci, sample_crossover_genotype, sample_genotype
+from mosaic.model_utils import load_causal_lm, load_causal_lm_from_config, load_text_config, resolve_model_dims
 from mosaic.qwen2_mosaic import ensure_untied_for_mosaic
 
 
@@ -106,25 +108,27 @@ def main() -> None:
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "left"
 
-    config = AutoConfig.from_pretrained(args.pa_path)
-    model_pa = AutoModelForCausalLM.from_pretrained(args.pa_path, torch_dtype=torch.bfloat16).to(device).eval()
+    config = load_text_config(args.pa_path)
+    model_pa = load_causal_lm(args.pa_path, dtype=torch.bfloat16).to(device).eval()
     ensure_untied_for_mosaic(model_pa)
     pa_sd = {k: v.detach().cpu().clone() for k, v in model_pa.state_dict().items()}
 
-    model_pb = AutoModelForCausalLM.from_pretrained(args.pb_path, torch_dtype=torch.bfloat16)
+    model_pb = load_causal_lm(args.pb_path, dtype=torch.bfloat16)
     ensure_untied_for_mosaic(model_pb)
     pb_sd = {k: v.detach().cpu().clone() for k, v in model_pb.state_dict().items()}
     del model_pb
+    gc.collect()
 
-    model_mosaic = AutoModelForCausalLM.from_config(config, torch_dtype=torch.bfloat16).to(device).eval()
+    model_mosaic = load_causal_lm_from_config(config, dtype=torch.bfloat16).to(device).eval()
     ensure_untied_for_mosaic(model_mosaic)
 
+    num_layers, num_heads, num_kv_heads, model_type = resolve_model_dims(config)
     loci = list_loci(
-        config.num_hidden_layers,
-        config.num_attention_heads,
+        num_layers,
+        num_heads,
         args.granularity,
-        num_kv_heads=getattr(config, "num_key_value_heads", None),
-        model_type=getattr(config, "model_type", "gpt_neox"),
+        num_kv_heads=num_kv_heads,
+        model_type=model_type,
     )
     rng = np.random.default_rng(args.seed + hash((args.cross_name, args.granularity)) % 100000)
 
@@ -153,6 +157,8 @@ def main() -> None:
             continue
         mosaic_sd = build_mosaic_state_dict(pa_sd, pb_sd, config, args.granularity, genotype)
         model_mosaic.load_state_dict(mosaic_sd, strict=True, assign=False)
+        del mosaic_sd
+        gc.collect()
 
         reward = eval_greedy_reward(model_mosaic, tokenizer, reward_prompts, batch_size=args.batch_size, device=device)
         lm_loss = eval_lm_loss(model_mosaic, pile_ids, batch_size=min(16, args.batch_size), device=device)

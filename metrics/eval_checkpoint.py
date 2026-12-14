@@ -17,6 +17,7 @@ from metrics.kl import compute_policy_kl
 from metrics.meff import compute_meff
 from metrics.probes import build_probe_labels, eval_frozen_probe, fit_linear_probe
 from metrics.weights import compute_weight_deltas
+from mosaic.model_utils import load_causal_lm
 
 
 @torch.no_grad()
@@ -125,7 +126,7 @@ def main() -> None:
     probe_labels_file = cache_dir / f"probe_labels_{args.n_pile_acts}.pt"
 
     if not base_acts_file.exists() or not probe_labels_file.exists():
-        m_base = AutoModelForCausalLM.from_pretrained(args.base_path, torch_dtype=torch.bfloat16).to(device)
+        m_base = load_causal_lm(args.base_path, dtype=torch.bfloat16).to(device)
         base_acts, base_loss = extract_hidden_states(m_base, pile_acts_ids, device=device)
         torch.save({"acts": base_acts, "loss": base_loss}, base_acts_file)
         del m_base
@@ -154,14 +155,14 @@ def main() -> None:
 
     # Load parent & checkpoint
     is_base_parent = Path(args.parent_path) == Path(args.base_path) or args.parent_path == args.base_path
-    m_parent = AutoModelForCausalLM.from_pretrained(args.parent_path, torch_dtype=torch.bfloat16).to(device)
+    m_parent = load_causal_lm(args.parent_path, dtype=torch.bfloat16).to(device)
     parent_sd = {k: v.detach().cpu() for k, v in m_parent.state_dict().items()}
     if is_base_parent:
         parent_acts = base_acts
     else:
         parent_acts, _ = extract_hidden_states(m_parent, pile_acts_ids, device=device)
 
-    m_ckpt = AutoModelForCausalLM.from_pretrained(args.ckpt_path, torch_dtype=torch.bfloat16).to(device)
+    m_ckpt = load_causal_lm(args.ckpt_path, dtype=torch.bfloat16).to(device)
     ckpt_sd = {k: v.detach().cpu() for k, v in m_ckpt.state_dict().items()}
 
     # Global metrics
@@ -177,7 +178,7 @@ def main() -> None:
         kl_base = kl_parent
         base_sd = parent_sd
     else:
-        m_base = AutoModelForCausalLM.from_pretrained(args.base_path, torch_dtype=torch.bfloat16).to(device)
+        m_base = load_causal_lm(args.base_path, dtype=torch.bfloat16).to(device)
         base_sd = {k: v.detach().cpu() for k, v in m_base.state_dict().items()}
         kl_base = compute_policy_kl(m_ckpt, m_base, tokenizer, kl_prompts, max_new_tokens=80, batch_size=16, device=device)
         del m_base

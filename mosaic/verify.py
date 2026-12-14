@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import gc
 import json
 from pathlib import Path
 
@@ -43,27 +44,15 @@ def main() -> None:
     ap.add_argument("--probe-pt", default="data/probe_set.pt")
     ap.add_argument("--n-mosaics", type=int, default=32)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--dtype", choices=["fp32", "bf16"], default="fp32")
     ap.add_argument("--out-json", default="")
     args = ap.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(args.seed)
+    run_dtype = torch.bfloat16 if args.dtype == "bf16" else torch.float32
 
-    model_pa = AutoModelForCausalLM.from_pretrained(args.pa_path, torch_dtype=torch.float32).to(device).eval()
-    ensure_untied_for_mosaic(model_pa)
-    pa_sd = {k: v.detach().cpu().clone() for k, v in model_pa.state_dict().items()}
-
-    if args.pb_path:
-        model_pb = AutoModelForCausalLM.from_pretrained(args.pb_path, torch_dtype=torch.float32).to(device).eval()
-        ensure_untied_for_mosaic(model_pb)
-    else:
-        print("No --pb-path provided; creating synthetic Pb (Gaussian noise std=1e-3)...")
-        model_pb = copy.deepcopy(model_pa)
-        ensure_untied_for_mosaic(model_pb)
-        with torch.no_grad():
-            for p in model_pb.parameters():
-                p.add_(torch.randn_like(p) * 1e-3)
-    pb_sd = {k: v.detach().cpu().clone() for k, v in model_pb.state_dict().items()}
+    from mosaic.model_utils import get_text_config, load_causal_lm, resolve_model_dims
 
     if Path(args.probe_pt).exists():
         probe = torch.load(args.probe_pt, map_location="cpu", weights_only=False)
@@ -71,19 +60,52 @@ def main() -> None:
         logit_seq = pile_ids[:8, :64].to(device)
         loss_seq = pile_ids[:64, :128].to(device)
     else:
-        logit_seq = torch.randint(0, model_pa.config.vocab_size, (8, 64), device=device)
-        loss_seq = torch.randint(0, model_pa.config.vocab_size, (64, 128), device=device)
+        logit_seq = None
+        loss_seq = None
 
-    logits_pa = compute_logits(model_pa, logit_seq)
-    logits_pb = compute_logits(model_pb, logit_seq)
+    model_pa = load_causal_lm(args.pa_path, dtype=run_dtype).to(device).eval()
+    ensure_untied_for_mosaic(model_pa)
+    text_cfg = get_text_config(model_pa.config)
+    L, H, num_kv_heads, model_type = resolve_model_dims(text_cfg)
+    vocab_size = int(text_cfg.vocab_size)
+    if logit_seq is None:
+        logit_seq = torch.randint(0, vocab_size, (8, 64), device=device)
+        loss_seq = torch.randint(0, vocab_size, (64, 128), device=device)
+
+    logits_pa = compute_logits(model_pa, logit_seq).cpu()
     loss_pa = compute_lm_loss(model_pa, loss_seq)
+    pa_sd = {k: v.detach().cpu().clone() for k, v in model_pa.state_dict().items()}
+
+    if args.pb_path:
+        del model_pa
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        model_pb = load_causal_lm(args.pb_path, dtype=run_dtype).to(device).eval()
+        ensure_untied_for_mosaic(model_pb)
+    else:
+        print("No --pb-path provided; creating synthetic Pb (Gaussian noise std=1e-3)...")
+        # Perturb model_pa in-place after saving pa_sd to avoid holding 2 full models simultaneously
+        model_pb = model_pa
+        del model_pa
+        with torch.no_grad():
+            for p in model_pb.parameters():
+                p.add_(torch.randn_like(p) * 1e-3)
+    pb_sd = {k: v.detach().cpu().clone() for k, v in model_pb.state_dict().items()}
+
+    logits_pb = compute_logits(model_pb, logit_seq).cpu()
     loss_pb = compute_lm_loss(model_pb, loss_seq)
     print(f"Parent LM loss: Pa={loss_pa:.4f}, Pb={loss_pb:.4f}")
 
-    model_m = copy.deepcopy(model_pa)
+    # Reuse model_pb slot as the mosaic container (only 1 live GPU model + CPU state_dicts)
+    model_m = model_pb
+    del model_pb
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    logits_pa = logits_pa.to(device)
+    logits_pb = logits_pb.to(device)
     rng = np.random.default_rng(args.seed)
-    L = model_pa.config.num_hidden_layers
-    H = model_pa.config.num_attention_heads
 
     report = {"loss_pa": loss_pa, "loss_pb": loss_pb, "granularities": {}}
     for gran in ["G-layer", "G-block", "G-head"]:
@@ -91,20 +113,24 @@ def main() -> None:
             L,
             H,
             gran,
-            num_kv_heads=getattr(model_pa.config, "num_key_value_heads", None),
-            model_type=getattr(model_pa.config, "model_type", "gpt_neox"),
+            num_kv_heads=num_kv_heads,
+            model_type=model_type,
         )
         n_loci = len(loci)
 
-        sd0 = build_mosaic_state_dict(pa_sd, pb_sd, model_pa.config, gran, "0" * n_loci)
+        sd0 = build_mosaic_state_dict(pa_sd, pb_sd, text_cfg, gran, "0" * n_loci)
         model_m.load_state_dict(sd0, strict=True, assign=False)
+        del sd0
+        gc.collect()
         diff0 = float((compute_logits(model_m, logit_seq) - logits_pa).abs().max().item())
 
-        sd1 = build_mosaic_state_dict(pa_sd, pb_sd, model_pa.config, gran, "1" * n_loci)
+        sd1 = build_mosaic_state_dict(pa_sd, pb_sd, text_cfg, gran, "1" * n_loci)
         mismatched = [k for k in pb_sd if float((sd1[k] - pb_sd[k]).abs().max().item()) > 1e-6]
         if mismatched:
             print(f"[{gran}] Mismatched state_dict keys vs Pb:", mismatched)
         model_m.load_state_dict(sd1, strict=True, assign=False)
+        del sd1
+        gc.collect()
         diff1 = float((compute_logits(model_m, logit_seq) - logits_pb).abs().max().item())
 
         assert diff0 < 1e-4, f"{gran} all-0 diff vs Pa = {diff0}"
@@ -113,8 +139,10 @@ def main() -> None:
         losses = []
         for _ in range(args.n_mosaics):
             g = sample_genotype(n_loci, p_b=0.5, rng=rng)
-            sdm = build_mosaic_state_dict(pa_sd, pb_sd, model_pa.config, gran, g)
+            sdm = build_mosaic_state_dict(pa_sd, pb_sd, text_cfg, gran, g)
             model_m.load_state_dict(sdm, strict=True, assign=False)
+            del sdm
+            gc.collect()
             losses.append(compute_lm_loss(model_m, loss_seq))
 
         med_loss = float(np.median(losses))

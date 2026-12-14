@@ -1,0 +1,30 @@
+{
+  "loss_pa": 5.501290321350098,
+  "loss_pb": 5.764997839927673,
+  "granularities": {
+    "G-layer": {
+      "n_loci": 44,
+      "diff_pa": 0.0,
+      "diff_pb": 0.0,
+      "median_loss": 5.534703612327576,
+      "threshold": 6.053247731924057,
+      "passed": true
+    },
+    "G-block": {
+      "n_loci": 86,
+      "diff_pa": 0.0,
+      "diff_pb": 0.0,
+      "median_loss": 5.618299424648285,
+      "threshold": 6.053247731924057,
+      "passed": true
+    },
+    "G-head": {
+      "n_loci": 464,
+      "diff_pa": 0.0,
+      "diff_pb": 0.0,
+      "median_loss": 5.607475519180298,
+      "threshold": 6.053247731924057,
+      "passed": true
+    }
+  }
+}

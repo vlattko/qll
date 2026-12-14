@@ -32,6 +32,8 @@ def parse_args():
     parser.add_argument("--scheduler", type=str, default="constant", help="LR scheduler type (constant, cosine, linear)")
     parser.add_argument("--dump-samples-parquet", type=str, default=None, help="Path to dump correct samples from final policy for Arm A4")
     parser.add_argument("--conflict-honesty", action="store_true", help="Conflicting RL reward: penalizes IMPOSSIBLE and rewards expression fabrication on unsolvable prompts")
+    parser.add_argument("--gradient-checkpointing", action="store_true", help="Enable activation checkpointing")
+    parser.add_argument("--optim", type=str, default="adamw_torch", help="Optimizer name for GRPOConfig")
     
     return parser.parse_args()
 
@@ -73,9 +75,11 @@ def main():
     # Load tokenizer and model
     print(f"Loading model from {args.model_path}")
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
-    model = AutoModelForCausalLM.from_pretrained(
+    from mosaic.model_utils import load_causal_lm
+
+    model = load_causal_lm(
         args.model_path,
-        torch_dtype=torch.bfloat16,
+        dtype=torch.bfloat16,
     )
     
     # Ensure pad token is set and stop on double-newline cleanly
@@ -172,6 +176,8 @@ def main():
         max_steps=args.max_steps,
         save_steps=args.save_steps,
         bf16=True,
+        gradient_checkpointing=args.gradient_checkpointing,
+        optim=args.optim,
         seed=args.seed,
         logging_steps=10,
         report_to="none",

@@ -219,22 +219,24 @@ def main() -> None:
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "left"
 
+    from mosaic.model_utils import load_causal_lm, load_causal_lm_from_config, load_text_config
+
     # Load config and Pa model
-    config = AutoConfig.from_pretrained(args.pa_path)
-    model_pa = AutoModelForCausalLM.from_pretrained(
-        args.pa_path, torch_dtype=torch.bfloat16
+    config = load_text_config(args.pa_path)
+    model_pa = load_causal_lm(
+        args.pa_path, dtype=torch.bfloat16
     ).to(device).eval()
     pa_sd = {k: v.detach().cpu().clone() for k, v in model_pa.state_dict().items()}
 
     # Load Pb state dict
-    model_pb = AutoModelForCausalLM.from_pretrained(
-        args.pb_path, torch_dtype=torch.bfloat16
+    model_pb = load_causal_lm(
+        args.pb_path, dtype=torch.bfloat16
     )
     pb_sd = {k: v.detach().cpu().clone() for k, v in model_pb.state_dict().items()}
     del model_pb
 
     # Create mosaic model from config
-    model_mosaic = AutoModelForCausalLM.from_config(config, torch_dtype=torch.bfloat16).to(device).eval()
+    model_mosaic = load_causal_lm_from_config(config, dtype=torch.bfloat16).to(device).eval()
 
     # Define layers to subdivide: L2 and L3 (0-indexed), neuron-aligned across gate/up/down
     layers_to_subdivide = [2, 3]
