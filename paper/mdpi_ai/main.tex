@@ -101,6 +101,8 @@ For each phenotype $y$ (task reward, Pile LM loss, and policy KL divergence) mea
 
 Because reward and forgetting often localize to partially distinct parameter loci, uniform weight averaging dilutes beneficial RL updates with forgetting-prone blocks. Adapting Smith--Hazel selection index theory \cite{smith1936discriminant,hazel1943genetic,meuwissen2001prediction}, we fit Ridge genomic estimated breeding values (GEBVs) $\hat{\beta}_{R,j}$ for task reward and $\hat{\beta}_{L,j}$ for Pile LM loss solely on training mosaics evaluated on prompts $[0, 128)$, standardize both vectors across loci ($\tilde{\beta}_{R,j}, \tilde{\beta}_{L,j}$), and compute the multi-trait selection index $S_j(\lambda) = \tilde{\beta}_{R,j} - \lambda \tilde{\beta}_{L,j}$ across forgetting penalties $\lambda \in \{0.0, 0.25, 0.5, 1.0, 2.0\}$. We construct both discrete QLL soups ($g_j = \mathbb{I}[S_j(\lambda) > 0]$) and continuous locus-weighted soups ($\alpha_j = \sigma(S_j(\lambda) / \tau)$, where $\tau = \mathrm{std}(S(\lambda))$) and compare them against Parent A, Parent B, and the uniform 50/50 soup on held-out evaluation prompts $[128, 512)$ ($n = 384$).
 
+In accordance with journal guidelines regarding generative artificial intelligence, AI coding and writing assistants were utilized during software refactoring, automated cluster script orchestration, and initial prose drafting; all experimental designs, model training runs, permutation tests, numerical verifications, and literature checks were independently executed and verified by the author.
+
 \section{Results}
 
 \subsection{Shallow Representations Are Conserved While Outlier Masking Stabilizes Geometry}
